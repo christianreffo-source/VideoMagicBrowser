@@ -7,6 +7,7 @@ import {
   generateThumbnail,
   writeInput,
 } from '@/lib/video-editor/sceneDetect'
+import { autoMontage, DEFAULT_AUTO } from '@/lib/video-editor/autoMontage'
 import { runExport } from '@/lib/video-editor/buildExport'
 import {
   DEFAULT_AUDIO,
@@ -102,6 +103,19 @@ export default function VideoEditor() {
     if (el.videoWidth) setVideoWidth(el.videoWidth)
   }
 
+  const addThumbnails = async (detected: Scene[]) => {
+    for (const sc of detected) {
+      try {
+        const thumb = await generateThumbnail(INPUT_NAME, sc.start)
+        setScenes((prev) =>
+          prev.map((p) => (p.id === sc.id ? { ...p, thumbnail: thumb } : p)),
+        )
+      } catch {
+        /* thumbnail is best-effort */
+      }
+    }
+  }
+
   const handleDetect = async () => {
     if (!duration) {
       setError('Attendi il caricamento dei metadati del video.')
@@ -113,17 +127,26 @@ export default function VideoEditor() {
     try {
       const detected = await detectScenes(INPUT_NAME, duration, threshold)
       setScenes(detected)
-      // generate thumbnails sequentially (wasm is single-threaded)
-      for (const sc of detected) {
-        try {
-          const thumb = await generateThumbnail(INPUT_NAME, sc.start)
-          setScenes((prev) =>
-            prev.map((p) => (p.id === sc.id ? { ...p, thumbnail: thumb } : p)),
-          )
-        } catch {
-          /* thumbnail is best-effort */
-        }
-      }
+      await addThumbnails(detected)
+      setStatus('ready')
+    } catch (e) {
+      setError(errMsg(e))
+      setStatus('ready')
+    }
+  }
+
+  const handleAutoMontage = async () => {
+    if (!duration) {
+      setError('Attendi il caricamento dei metadati del video.')
+      return
+    }
+    setError(null)
+    setStatus('detecting')
+    setProgress(0)
+    try {
+      const kept = await autoMontage(INPUT_NAME, duration, DEFAULT_AUTO)
+      setScenes(kept)
+      await addThumbnails(kept)
       setStatus('ready')
     } catch (e) {
       setError(errMsg(e))
@@ -244,6 +267,14 @@ export default function VideoEditor() {
                 className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium hover:bg-indigo-500 disabled:opacity-40"
               >
                 {status === 'detecting' ? 'Analisi…' : 'Rileva scene'}
+              </button>
+              <button
+                onClick={handleAutoMontage}
+                disabled={busy || !duration}
+                title="Rileva le pause/silenzi e tiene solo le parti parlate"
+                className="rounded-md bg-fuchsia-600 px-4 py-2 text-sm font-medium hover:bg-fuchsia-500 disabled:opacity-40"
+              >
+                ✨ Monta automaticamente
               </button>
               {scenes.length > 0 && (
                 <span className="text-sm text-neutral-400">
@@ -437,6 +468,29 @@ export default function VideoEditor() {
                   fade out
                 </label>
               </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
+              <label className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={audio.normalize}
+                  onChange={(e) =>
+                    setAudio({ ...audio, normalize: e.target.checked })
+                  }
+                />
+                Normalizza volume (loudnorm)
+              </label>
+              <label className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={audio.duck}
+                  onChange={(e) =>
+                    setAudio({ ...audio, duck: e.target.checked })
+                  }
+                />
+                Abbassa musica sotto la voce (ducking)
+              </label>
             </div>
 
             <label className="mt-4 flex items-center gap-2 text-sm">

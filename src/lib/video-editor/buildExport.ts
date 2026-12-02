@@ -104,8 +104,12 @@ export function buildExportCommand(opts: ExportOptions): BuiltCommand {
     videoOut = '[vout]'
   }
 
-  // 3. audio: master volume + fades on the original track
+  // 3. audio: volume + optional loudness normalization + fades on the voice
   const aChain: string[] = [`volume=${audio.masterVolume}`]
+  if (audio.normalize) {
+    // EBU R128 single-pass normalization to broadcast target levels.
+    aChain.push('loudnorm=I=-16:TP=-1.5:LRA=11')
+  }
   if (audio.fadeIn) {
     aChain.push(`afade=t=in:st=0:d=${audio.fadeDuration}`)
   }
@@ -115,15 +119,27 @@ export function buildExportCommand(opts: ExportOptions): BuiltCommand {
   }
   filters.push(`[abase]${aChain.join(',')}[amain]`)
 
-  // 4. optional background music, trimmed to the output length and mixed
+  // 4. optional background music, trimmed to the output length and mixed.
+  //    When ducking is on, the music is compressed using the voice as the
+  //    sidechain key so it drops automatically whenever someone speaks.
   let audioOut = '[amain]'
   if (musicIndex >= 0) {
     filters.push(
       `[${musicIndex}:a]volume=${audio.music.volume},atrim=duration=${totalDuration.toFixed(3)},asetpts=PTS-STARTPTS[amusic]`,
     )
-    filters.push(
-      `[amain][amusic]amix=inputs=2:duration=first:normalize=0[aout]`,
-    )
+    if (audio.duck) {
+      filters.push(`[amain]asplit=2[amain_mix][amain_key]`)
+      filters.push(
+        `[amusic][amain_key]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[amusic_ducked]`,
+      )
+      filters.push(
+        `[amain_mix][amusic_ducked]amix=inputs=2:duration=first:normalize=0[aout]`,
+      )
+    } else {
+      filters.push(
+        `[amain][amusic]amix=inputs=2:duration=first:normalize=0[aout]`,
+      )
+    }
     audioOut = '[aout]'
   }
 

@@ -35,6 +35,10 @@ export interface AudioSettings {
   fadeIn: boolean
   fadeOut: boolean
   fadeDuration: number
+  /** EBU R128 loudness normalization of the original (voice) track. */
+  normalize: boolean
+  /** Duck the background music down while the voice track is loud. */
+  duck: boolean
   music: {
     enabled: boolean
     file: File | null
@@ -58,6 +62,8 @@ export const DEFAULT_AUDIO: AudioSettings = {
   fadeIn: false,
   fadeOut: false,
   fadeDuration: 1,
+  normalize: false,
+  duck: false,
   music: {
     enabled: false,
     file: null,
