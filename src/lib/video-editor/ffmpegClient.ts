@@ -2,15 +2,19 @@ import { FFmpeg } from '@ffmpeg/ffmpeg'
 import { toBlobURL } from '@ffmpeg/util'
 
 /**
- * Single-threaded FFmpeg.wasm core loaded from a CDN as same-origin blob URLs.
+ * Single-threaded FFmpeg.wasm core, self-hosted under /public/ffmpeg and
+ * loaded same-origin as blob URLs.
  *
  * The single-threaded core is used on purpose: it does NOT require
  * SharedArrayBuffer, so the page works without cross-origin isolation
  * (COOP/COEP) headers. That keeps the rest of the site (and the Storyblok
  * preview embed) unaffected. The trade-off is slower processing.
+ *
+ * The core files are copied from node_modules into public/ffmpeg by
+ * scripts/copy-ffmpeg-core.mjs (wired into the predev/prebuild npm scripts),
+ * so there is no runtime dependency on an external CDN.
  */
-const CORE_VERSION = '0.12.6'
-const BASE_URL = `https://unpkg.com/@ffmpeg/core@${CORE_VERSION}/dist/umd`
+const BASE_URL = '/ffmpeg'
 
 let ffmpeg: FFmpeg | null = null
 let loadPromise: Promise<FFmpeg> | null = null
