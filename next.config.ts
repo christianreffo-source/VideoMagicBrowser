@@ -25,6 +25,16 @@ const nextConfig: NextConfig = {
       },
     ]
   },
+  // transformers.js (Whisper subtitles in /editor) runs only in the browser;
+  // keep its Node-only backends out of the client bundle.
+  webpack: (config) => {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      sharp$: false,
+      'onnxruntime-node$': false,
+    }
+    return config
+  },
   // IMPORTANT: this makes all content public, including draft content.
   // The SDK requires the access token to be exposed to the client.
   env: {

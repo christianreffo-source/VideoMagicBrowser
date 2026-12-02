@@ -10,6 +10,14 @@ import {
 import { autoMontage, DEFAULT_AUTO } from '@/lib/video-editor/autoMontage'
 import { runExport } from '@/lib/video-editor/buildExport'
 import {
+  extractAudio16k,
+  parseSrt,
+  remapCuesToEdit,
+  toSrt,
+  transcribe,
+  type Cue,
+} from '@/lib/video-editor/subtitles'
+import {
   DEFAULT_AUDIO,
   DEFAULT_LOGO,
   type AudioSettings,
@@ -25,6 +33,7 @@ type Status =
   | 'loading-ffmpeg'
   | 'ready'
   | 'detecting'
+  | 'transcribing'
   | 'exporting'
   | 'done'
 
@@ -52,6 +61,12 @@ export default function VideoEditor() {
   const [logo, setLogo] = useState<LogoSettings>(DEFAULT_LOGO)
   const [audio, setAudio] = useState<AudioSettings>(DEFAULT_AUDIO)
 
+  /** Subtitle cues, timed against the ORIGINAL video. */
+  const [cues, setCues] = useState<Cue[]>([])
+  const [burnSubs, setBurnSubs] = useState(true)
+  const [subDevice, setSubDevice] = useState<'webgpu' | 'wasm' | null>(null)
+  const [subMsg, setSubMsg] = useState('')
+
   const [resultUrl, setResultUrl] = useState<string | null>(null)
   const videoElRef = useRef<HTMLVideoElement>(null)
 
@@ -77,6 +92,8 @@ export default function VideoEditor() {
       setError(null)
       setResultUrl(null)
       setScenes([])
+      setCues([])
+      setSubMsg('')
       if (videoUrl) URL.revokeObjectURL(videoUrl)
 
       const url = URL.createObjectURL(file)
@@ -185,6 +202,10 @@ export default function VideoEditor() {
         videoWidth,
         logo,
         audio,
+        burnSubtitlesSrt:
+          burnSubs && cues.length > 0
+            ? toSrt(remapCuesToEdit(cues, scenes))
+            : null,
       })
       setResultUrl(URL.createObjectURL(blob))
       setStatus('done')
@@ -194,7 +215,66 @@ export default function VideoEditor() {
     }
   }
 
-  const busy = status === 'detecting' || status === 'exporting'
+  const handleTranscribe = async () => {
+    setError(null)
+    setStatus('transcribing')
+    setProgress(0)
+    setSubMsg('Estrazione audio…')
+    try {
+      const pcm = await extractAudio16k(INPUT_NAME)
+      setSubMsg('Caricamento modello Whisper (solo la prima volta)…')
+      const result = await transcribe(pcm, duration, 'italian', {
+        onDevice: (d) => setSubDevice(d),
+        onLoadProgress: (r, file) => {
+          setProgress(r)
+          setSubMsg(`Download modello: ${file ?? ''}`)
+        },
+        onTranscribing: () => {
+          setProgress(0)
+          setSubMsg('Trascrizione in corso…')
+        },
+      })
+      setCues(result)
+      setSubMsg(
+        result.length
+          ? `${result.length} sottotitoli generati.`
+          : 'Nessun parlato riconosciuto.',
+      )
+      setStatus('ready')
+    } catch (e) {
+      setError(`Sottotitoli: ${errMsg(e)}`)
+      setSubMsg('')
+      setStatus('ready')
+    }
+  }
+
+  const handleImportSrt = async (file: File) => {
+    const parsed = parseSrt(await file.text())
+    if (parsed.length === 0) {
+      setError('Il file SRT non contiene sottotitoli validi.')
+      return
+    }
+    setError(null)
+    setCues(parsed)
+    setSubMsg(`${parsed.length} sottotitoli importati.`)
+  }
+
+  const downloadSrt = () => {
+    const srt = toSrt(remapCuesToEdit(cues, scenes))
+    const url = URL.createObjectURL(
+      new Blob([srt], { type: 'application/x-subrip' }),
+    )
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'sottotitoli.srt'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  const busy =
+    status === 'detecting' ||
+    status === 'transcribing' ||
+    status === 'exporting'
   const includedCount = scenes.filter((s) => s.included).length
 
   return (
@@ -547,9 +627,106 @@ export default function VideoEditor() {
           </Section>
         )}
 
-        {/* Step 5: export */}
+        {/* Step 5: subtitles */}
         {scenes.length > 0 && (
-          <Section title="5 · Esporta">
+          <Section title="5 · Sottotitoli automatici">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                onClick={handleTranscribe}
+                disabled={busy}
+                className="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium hover:bg-sky-500 disabled:opacity-40"
+              >
+                {status === 'transcribing'
+                  ? 'Trascrizione…'
+                  : '🎙️ Genera sottotitoli (Whisper, italiano)'}
+              </button>
+              <label className="cursor-pointer rounded-md bg-neutral-800 px-3 py-2 text-sm hover:bg-neutral-700">
+                Importa .srt
+                <input
+                  type="file"
+                  accept=".srt,.vtt,text/plain"
+                  className="hidden"
+                  disabled={busy}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0]
+                    if (f) handleImportSrt(f)
+                    e.target.value = ''
+                  }}
+                />
+              </label>
+              {subDevice && (
+                <span className="rounded bg-neutral-800 px-2 py-1 text-xs text-neutral-300">
+                  {subDevice === 'webgpu' ? '⚡ GPU (WebGPU)' : '🐢 CPU (WASM)'}
+                </span>
+              )}
+              {subMsg && (
+                <span className="text-xs text-neutral-400">{subMsg}</span>
+              )}
+            </div>
+            <p className="mt-2 text-xs text-neutral-500">
+              Il modello (~75&nbsp;MB) si scarica alla prima trascrizione e
+              resta in cache. I tempi seguono automaticamente il montaggio.
+            </p>
+
+            {cues.length > 0 && (
+              <>
+                <div className="mt-4 max-h-72 space-y-2 overflow-y-auto pr-1">
+                  {cues.map((c) => (
+                    <div key={c.id} className="flex items-start gap-2">
+                      <span className="mt-2 w-28 shrink-0 font-mono text-[11px] text-neutral-500">
+                        {fmt(c.start)}–{fmt(c.end)}
+                      </span>
+                      <input
+                        value={c.text}
+                        disabled={busy}
+                        onChange={(e) =>
+                          setCues((prev) =>
+                            prev.map((p) =>
+                              p.id === c.id
+                                ? { ...p, text: e.target.value }
+                                : p,
+                            ),
+                          )
+                        }
+                        className="w-full rounded bg-neutral-800 px-2 py-1.5 text-sm"
+                      />
+                      <button
+                        onClick={() =>
+                          setCues((prev) => prev.filter((p) => p.id !== c.id))
+                        }
+                        disabled={busy}
+                        className="mt-1 rounded bg-neutral-800 px-2 py-1 text-xs hover:bg-red-900"
+                        aria-label="Elimina sottotitolo"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 flex flex-wrap items-center gap-4">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={burnSubs}
+                      onChange={(e) => setBurnSubs(e.target.checked)}
+                    />
+                    Imprimi nel video (burn-in)
+                  </label>
+                  <button
+                    onClick={downloadSrt}
+                    className="rounded-md bg-neutral-800 px-3 py-2 text-sm hover:bg-neutral-700"
+                  >
+                    Scarica .srt
+                  </button>
+                </div>
+              </>
+            )}
+          </Section>
+        )}
+
+        {/* Step 6: export */}
+        {scenes.length > 0 && (
+          <Section title="6 · Esporta">
             <button
               onClick={handleExport}
               disabled={busy || includedCount === 0}
@@ -585,6 +762,7 @@ export default function VideoEditor() {
                 <span>
                   {status === 'loading-ffmpeg' && 'Caricamento motore FFmpeg…'}
                   {status === 'detecting' && 'Analisi delle scene…'}
+                  {status === 'transcribing' && (subMsg || 'Sottotitoli…')}
                   {status === 'exporting' && 'Rendering del video…'}
                 </span>
                 <span>{Math.round(progress * 100)}%</span>

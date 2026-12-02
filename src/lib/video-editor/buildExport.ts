@@ -10,7 +10,16 @@ export interface ExportOptions {
   videoWidth: number
   logo: LogoSettings
   audio: AudioSettings
+  /**
+   * SRT text already mapped onto the edited timeline. When set, it is burned
+   * into the picture with libass.
+   */
+  burnSubtitlesSrt?: string | null
 }
+
+export const SUBS_FILE = 'subs.srt'
+const FONT_DIR = '/fonts'
+const FONT_FILES = ['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf']
 
 interface BuiltCommand {
   args: string[]
@@ -104,6 +113,16 @@ export function buildExportCommand(opts: ExportOptions): BuiltCommand {
     videoOut = '[vout]'
   }
 
+  // 2b. video: optional burned-in subtitles (libass, self-hosted font)
+  if (opts.burnSubtitlesSrt) {
+    const style =
+      'FontName=DejaVu Sans,FontSize=18,Bold=1,Outline=2,Shadow=0,BorderStyle=1,MarginV=22'
+    filters.push(
+      `${videoOut}subtitles=filename=${SUBS_FILE}:fontsdir=${FONT_DIR}:force_style='${style}'[vsub]`,
+    )
+    videoOut = '[vsub]'
+  }
+
   // 3. audio: volume + optional loudness normalization + fades on the voice
   const aChain: string[] = [`volume=${audio.masterVolume}`]
   if (audio.normalize) {
@@ -181,11 +200,25 @@ export async function runExport(opts: ExportOptions): Promise<Blob> {
     await ffmpeg.writeFile(input.name, await fetchFile(input.file))
   }
 
-  await ffmpeg.exec(args)
+  if (opts.burnSubtitlesSrt) {
+    await ffmpeg.writeFile(SUBS_FILE, opts.burnSubtitlesSrt)
+    await ffmpeg.createDir(FONT_DIR).catch(() => {}) // may already exist
+    for (const f of FONT_FILES) {
+      await ffmpeg.writeFile(`${FONT_DIR}/${f}`, await fetchFile(`/fonts/${f}`))
+    }
+  }
+
+  const code = await ffmpeg.exec(args)
+  if (code !== 0) {
+    throw new Error(
+      `FFmpeg è terminato con codice ${code}. Controlla i file di input (il video deve avere una traccia audio).`,
+    )
+  }
   const data = await ffmpeg.readFile(outputName)
   await ffmpeg.deleteFile(outputName).catch(() => {})
   for (const input of inputs) {
     await ffmpeg.deleteFile(input.name).catch(() => {})
   }
+  if (opts.burnSubtitlesSrt) await ffmpeg.deleteFile(SUBS_FILE).catch(() => {})
   return new Blob([data as unknown as BlobPart], { type: 'video/mp4' })
 }
