@@ -16,7 +16,7 @@ def _fmt(seconds: float) -> str:
 
 
 def render(film: Film, out_dir: Path, quality: str = "bozza", aspect: str = "2.39", fps: int = 24,
-           storyboard_only: bool = False, music: bool = True, seed: int = 1) -> dict:
+           storyboard_only: bool = False, music: bool = True, seed: int = 1, title_card: bool = True) -> dict:
     import bpy  # Blender come modulo Python
 
     from . import audio, editor
@@ -77,7 +77,7 @@ def render(film: Film, out_dir: Path, quality: str = "bozza", aspect: str = "2.3
     wav = out_dir / "colonna_sonora.wav"
     audio.write_soundtrack(film, seconds, str(wav), seed=seed, with_music=music)
     movie = editor.assemble(film, frames_dir, wav, out_dir / "cortometraggio.mp4", fps, total,
-                            scene.render.resolution_x, scene.render.resolution_y)
+                            scene.render.resolution_x, scene.render.resolution_y, title_card=title_card)
     result["video"] = str(movie)
     print(f"[fine] {movie} pronto in {_fmt(time.time() - t0)}")
     return result
@@ -85,3 +85,39 @@ def render(film: Film, out_dir: Path, quality: str = "bozza", aspect: str = "2.3
 
 def load_film(path: Path) -> Film:
     return Film.model_validate(json.loads(path.read_text(encoding="utf-8")))
+
+
+def split_story(text: str) -> tuple[str | None, list[str]]:
+    """Una storia e' una serie di scene separate da righe vuote. Una prima riga che inizia con # e' il titolo."""
+    lines = text.strip().splitlines()
+    title = None
+    if lines and lines[0].lstrip().startswith("#"):
+        title = lines[0].lstrip("# ").strip()
+        lines = lines[1:]
+    scenes = [" ".join(chunk.split()) for chunk in "\n".join(lines).split("\n\n")]
+    return title, [sc for sc in scenes if sc]
+
+
+def render_story(text: str, out_dir: Path, scene_seconds: float | None = None, use_ai: bool | None = None, **kwargs) -> dict:
+    """Rende ogni scena come un cortometraggio a se' e le monta in sequenza con dissolvenze incrociate."""
+    from . import editor
+    from .director import make_film
+
+    title, scenes = split_story(text)
+    if not scenes:
+        raise ValueError("La storia e' vuota.")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    clips = []
+    for i, scene_text in enumerate(scenes, 1):
+        film, who = make_film(scene_text, scene_seconds, use_ai=use_ai, seed=kwargs.get("seed", 1) + i)
+        if i == 1 and title:
+            film.title = title
+        print(f"[storia] scena {i}/{len(scenes)} ({who}): {film.title} - {film.world.environment}, {film.world.time_of_day}")
+        res = render(film, out_dir / f"scena_{i:02d}", title_card=(i == 1), **kwargs)
+        if res.get("video"):
+            clips.append(Path(res["video"]))
+    if kwargs.get("storyboard_only"):
+        return {"scene": [str(out_dir / f"scena_{i:02d}") for i in range(1, len(scenes) + 1)]}
+    final = editor.concat_crossfade(clips, out_dir / "storia.mp4")
+    print(f"[fine] storia completa: {final}")
+    return {"video": str(final)}

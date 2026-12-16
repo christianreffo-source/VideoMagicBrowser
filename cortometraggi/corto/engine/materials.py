@@ -97,7 +97,7 @@ def ground(kind: str, wet: bool = False, snow: float = 0.0, name="Ground"):
     n_mid = nb.noise(pos, scale=0.35, detail=6, roughness=0.55)
     n_fine = nb.noise(pos, scale=6.0, detail=4, roughness=0.6)
 
-    if kind in ("meadow", "forest", "lake", "ocean"):
+    if kind in ("meadow", "forest", "lake", "ocean", "pond"):
         grass = nb.ramp(n_large.outputs["Fac"], [(0.35, (0.05, 0.09, 0.02)), (0.5, (0.11, 0.16, 0.04)), (0.68, (0.24, 0.24, 0.08))])
         grass = nb.mix(nb.math("MULTIPLY", n_mid.outputs["Fac"], 0.5), grass, (0.16, 0.12, 0.06))
         dirt = nb.ramp(n_mid.outputs["Fac"], [(0.3, (0.09, 0.07, 0.05)), (0.7, (0.2, 0.16, 0.11))])
@@ -109,9 +109,11 @@ def ground(kind: str, wet: bool = False, snow: float = 0.0, name="Ground"):
         rock_mask = nb.math("GREATER_THAN", nb.math("ADD", slope, nb.math("MULTIPLY", n_mid.outputs["Fac"], 0.2)), rock_t)
         col = nb.mix(dirt_mask, grass, dirt)
         col = nb.mix(rock_mask, col, rockc)
-        if kind in ("lake", "ocean"):  # sabbia/ghiaia vicino all'acqua
-            shore = nb.math("LESS_THAN", nb.math("ADD", z, nb.math("MULTIPLY", n_mid.outputs["Fac"], 1.2)), 1.3)
-            col = nb.mix(shore, col, (0.17, 0.15, 0.12) if kind == "lake" else (0.1, 0.095, 0.09))
+        if kind in ("lake", "ocean", "pond"):  # sabbia/ghiaia/fango vicino all'acqua
+            limit = 0.45 if kind == "pond" else 1.3
+            shore = nb.math("LESS_THAN", nb.math("ADD", z, nb.math("MULTIPLY", n_mid.outputs["Fac"], 0.5 if kind == "pond" else 1.2)), limit)
+            mud = nb.ramp(n_fine.outputs["Fac"], [(0.3, (0.05, 0.04, 0.025)), (0.7, (0.14, 0.11, 0.07))])
+            col = nb.mix(shore, col, mud if kind == "pond" else (0.17, 0.15, 0.12) if kind == "lake" else (0.1, 0.095, 0.09))
         rough = 0.9
         height = nb.math("ADD", nb.math("MULTIPLY", n_fine.outputs["Fac"], 0.6), n_mid.outputs["Fac"])
         strength = 0.35
@@ -176,12 +178,13 @@ def water(kind: str = "sea", name="Water"):
     mat, nb, out = _new(name + "_" + kind)
     geo = nb.geometry()
     pos = geo.outputs["Position"]
-    ripples = nb.noise(pos, scale=0.9 if kind == "lake" else 0.4, detail=8, roughness=0.6)
+    ripples = nb.noise(pos, scale={"lake": 0.9, "pond": 2.2}.get(kind, 0.4), detail=8, roughness=0.6)
     fine = nb.noise(pos, scale=4.0, detail=4)
     height = nb.math("ADD", ripples.outputs["Fac"], nb.math("MULTIPLY", fine.outputs["Fac"], 0.3))
-    normal = nb.bump(height, strength=0.12 if kind == "lake" else 0.25, distance=0.1)
-    deep = (0.005, 0.03, 0.045) if kind == "sea" else (0.01, 0.035, 0.035)
-    bsdf = _principled(nb, color=deep, rough=0.03, ior=1.333, normal=normal, transmission=0.0 if kind == "sea" else 0.6)
+    normal = nb.bump(height, strength={"lake": 0.12, "pond": 0.05}.get(kind, 0.25), distance=0.1)
+    deep = {"sea": (0.005, 0.03, 0.045), "lake": (0.01, 0.035, 0.035), "pond": (0.8, 0.85, 0.8)}[kind]
+    transmission = {"sea": 0.0, "lake": 0.6, "pond": 1.0}[kind]
+    bsdf = _principled(nb, color=deep, rough=0.02, ior=1.333, normal=normal, transmission=transmission)
     shader = bsdf.outputs[0]
     if kind == "sea":
         foam_attr = nb.new("ShaderNodeAttribute", attribute_name="foam")
@@ -196,7 +199,8 @@ def water(kind: str = "sea", name="Water"):
         nb.link(foam_bsdf.outputs[0], mixs.inputs[2])
         shader = mixs.outputs[0]
     else:
-        absorb = nb.new("ShaderNodeVolumeAbsorption", inputs={"Color": (0.25, 0.45, 0.4), "Density": 0.35})
+        absorb = nb.new("ShaderNodeVolumeAbsorption", inputs={"Color": (0.25, 0.45, 0.4) if kind == "lake" else (0.45, 0.55, 0.3),
+                                                               "Density": 0.35 if kind == "lake" else 0.7})
         nb.link(absorb.outputs[0], out.inputs["Volume"])
     nb.link(shader, out.inputs[0])
     return mat
@@ -397,4 +401,66 @@ def snowflake(name="Snow"):
     mat, nb, out = _new(name)
     bsdf = _principled(nb, color=(0.95, 0.96, 1.0), rough=0.6, sss=0.5)
     nb.link(bsdf.outputs[0], out.inputs[0])
+    return mat
+
+
+@cached
+def feathers(color=(0.3, 0.3, 0.28), variation=0.25, iridescent=False, name="Feathers"):
+    """Piumaggio: colore a chiazze, riflesso morbido (sheen) e, per la testa del germano, iridescenza (thin film)."""
+    mat, nb, out = _new(name)
+    tc = nb.texcoord().outputs["Object"]
+    streaks = nb.noise(nb.vmath("MULTIPLY", tc, (8.0, 30.0, 30.0)), scale=4.0, detail=6)
+    n = nb.noise(tc, scale=12.0, detail=4)
+    col = nb.ramp(streaks.outputs["Fac"], [(0.35, tuple(c * (1 - variation) for c in color)), (0.65, tuple(min(1, c * (1 + variation)) for c in color))])
+    bsdf = _principled(nb, color=col, rough=0.45 if iridescent else 0.7, sheen=0.6, coat=0.4 if iridescent else 0.0,
+                       normal=nb.bump(n.outputs["Fac"], strength=0.25, distance=0.005))
+    if iridescent:
+        nb.set(bsdf.inputs["Thin Film Thickness"], 420.0)
+        nb.set(bsdf.inputs["Thin Film IOR"], 1.6)
+        nb.set(bsdf.inputs["Specular IOR Level"], 0.9)
+    nb.link(bsdf.outputs[0], out.inputs[0])
+    return mat
+
+
+@cached
+def fish_scales(base=(0.9, 0.25, 0.02), name="Fish"):
+    mat, nb, out = _new(name)
+    tc = nb.texcoord().outputs["Object"]
+    vor = nb.voronoi(nb.vmath("MULTIPLY", tc, (1.0, 2.0, 2.0)), scale=60.0)
+    patches = nb.noise(tc, scale=4.0, detail=3)
+    obj_rand = nb.new("ShaderNodeObjectInfo").outputs["Random"]
+    white = nb.math("GREATER_THAN", nb.math("ADD", patches.outputs["Fac"], nb.math("MULTIPLY", obj_rand, 0.3)), 0.62)
+    col = nb.mix(white, base, (0.85, 0.82, 0.78))
+    bsdf = _principled(nb, color=col, rough=0.3, metal=0.25, coat=0.6,
+                       normal=nb.bump(vor.outputs["Distance"], strength=0.3, distance=0.002))
+    nb.link(bsdf.outputs[0], out.inputs[0])
+    return mat
+
+
+@cached
+def lilypad(name="LilyPad"):
+    mat, nb, out = _new(name)
+    tc = nb.texcoord().outputs["Object"]
+    veins = nb.new("ShaderNodeTexWave", wave_type="RINGS", wave_profile="SAW")
+    nb.set(veins.inputs["Vector"], tc)
+    nb.set(veins.inputs["Scale"], 4.0)
+    nb.set(veins.inputs["Distortion"], 2.0)
+    n = nb.noise(tc, scale=6.0, detail=4)
+    col = nb.ramp(n.outputs["Fac"], [(0.3, (0.04, 0.1, 0.02)), (0.7, (0.12, 0.2, 0.04))])
+    col = nb.mix(nb.math("MULTIPLY", nb.math("POWER", n.outputs["Fac"], 4.0), 1.5), col, (0.3, 0.12, 0.05))
+    bsdf = _principled(nb, color=col, rough=0.25, sss=0.2, coat=0.5,
+                       normal=nb.bump(veins.outputs["Fac"], strength=0.15, distance=0.002))
+    nb.link(bsdf.outputs[0], out.inputs[0])
+    return mat
+
+
+@cached
+def glow_bug(name="Firefly"):
+    """Emissione modulata dal colore dell'oggetto (animato): ogni insetto pulsa con il suo ritmo."""
+    mat, nb, out = _new(name)
+    info = nb.new("ShaderNodeObjectInfo")
+    r = nb.separate(info.outputs["Color"])[0]
+    strength = nb.math("MULTIPLY", nb.math("MAXIMUM", nb.math("SUBTRACT", r, 0.35), 0.0), 220.0)
+    em = nb.new("ShaderNodeEmission", inputs={"Color": (1.0, 0.85, 0.35), "Strength": strength})
+    nb.link(em.outputs[0], out.inputs[0])
     return mat

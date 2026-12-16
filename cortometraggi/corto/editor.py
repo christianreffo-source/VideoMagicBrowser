@@ -104,3 +104,33 @@ def contact_sheet(stills: list[Path], out_path: Path, columns: int = 3) -> Path 
     fc = "".join(f"[{i}:v]" for i in range(n)) + f"xstack=inputs={n}:layout={'|'.join(cells)}:fill=black[out]"
     subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *inputs, "-filter_complex", fc, "-map", "[out]", str(out_path)], check=True)
     return out_path
+
+
+def _duration(path: Path) -> float:
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                         capture_output=True, text=True, check=True).stdout
+    return float(out.strip())
+
+
+def concat_crossfade(clips: list[Path], out_path: Path, fade: float = 1.0) -> Path:
+    """Unisce le scene con dissolvenze incrociate di video e audio."""
+    if len(clips) == 1:
+        shutil.copy(clips[0], out_path)
+        return out_path
+    inputs = []
+    for c in clips:
+        inputs += ["-i", str(c)]
+    vf, af = [], []
+    offset = 0.0
+    prev_v, prev_a = "[0:v]", "[0:a]"
+    for i in range(1, len(clips)):
+        offset += _duration(clips[i - 1]) - fade
+        v, a = f"[v{i}]", f"[a{i}]"
+        vf.append(f"{prev_v}[{i}:v]xfade=transition=fade:duration={fade}:offset={offset:.3f}{v}")
+        af.append(f"{prev_a}[{i}:a]acrossfade=d={fade}{a}")
+        prev_v, prev_a = v, a
+    chain = ";".join(vf + af)
+    subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *inputs, "-filter_complex", chain,
+                    "-map", prev_v, "-map", prev_a, "-c:v", "libx264", "-preset", "slow", "-crf", "17",
+                    "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out_path)], check=True)
+    return out_path

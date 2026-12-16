@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 import bpy
 from mathutils import Vector
 
-from ..director import subject_height
+from ..director import FLOATING, subject_height
 from ..schema import Film, Prop
 from . import atmosphere, camera, materials, props, terrain as T
 
@@ -19,7 +19,7 @@ QUALITY = {
     "standard": dict(width=1280, samples=64, grid=420, ocean=11, grass_r=26, grass_d=24),
     "alta":     dict(width=1920, samples=160, grid=600, ocean=12, grass_r=34, grass_d=34),
 }
-ASPECTS = {"2.39": 2.39, "16:9": 16 / 9, "9:16": 9 / 16, "1:1": 1.0}
+ASPECTS = {"2.39": 2.39, "16:9": 16 / 9, "9:16": 9 / 16, "4:5": 4 / 5, "1:1": 1.0}
 
 LOOK_BY_MOOD = {
     "serene": "AgX - Medium High Contrast", "melancholic": "AgX - Base Contrast", "tense": "AgX - High Contrast",
@@ -127,6 +127,10 @@ def _water(film: Film, info: SceneInfo, q: dict):
         far.box(materials.water("sea"), (60000, 60000, 0.01))
         far_obj = far.build()
         far_obj.location = (0, 0, -0.6)
+    elif env == "pond":
+        pond = props.MeshBuilder("Pond")
+        pond.box(materials.water("pond"), (80, 80, 0.01))
+        pond.build().location = (0, 0, -0.005)
     elif env == "lake":
         lake = props.MeshBuilder("Lake")
         lake.box(materials.water("lake"), (1300, 1300, 0.02))
@@ -162,9 +166,10 @@ def build_scene(film: Film, quality: str = "bozza", aspect: str = "2.39", fps: i
     info.terrain = terr
     if env != "city":
         tobj = T.build_mesh(terr, q["grid"], wet, snow)
-        if env in ("meadow", "forest", "lake", "mountains", "ocean") and snow < 0.5 and terrain_env != "ocean_open":
+        if env in ("meadow", "forest", "lake", "mountains", "ocean", "pond") and snow < 0.5 and terrain_env != "ocean_open":
             dry = 0.55 if world.time_of_day in ("golden_hour", "sunset") else 0.15
-            T.add_grass(tobj, terr, q["grass_d"], q["grass_r"] if env != "ocean" else min(q["grass_r"], 22), dry)
+            radius = {"ocean": min(q["grass_r"], 22), "pond": q["grass_r"] + 14}.get(env, q["grass_r"])
+            T.add_grass(tobj, terr, q["grass_d"], radius, dry)
     else:
         g = props.MeshBuilder("Street")
         g.box(materials.ground("city", wet=wet, snow=snow), (3000, 3000, 0.02))
@@ -177,6 +182,8 @@ def build_scene(film: Film, quality: str = "bozza", aspect: str = "2.39", fps: i
     subj = film.subject
     sz = subj.scale
     base_z = terr.surface(0.0, 0.0)
+    if subj.kind in FLOATING and terr.water_level is not None:
+        base_z = terr.water_level
     sobj = props.BUILDERS[subj.kind](ctx, rng)
     _place(sobj, 0.0, 0.0, base_z, subj.rotation_deg, sz)
     if subj.kind == "rock":
@@ -192,8 +199,27 @@ def build_scene(film: Film, quality: str = "bozza", aspect: str = "2.39", fps: i
             sightlines.append((p, g))
     scene.camera = bpy.data.objects[f"Shot00"]
 
+    # --- soggetto in movimento: soggetto, camere e punti inquadrati seguono lo stesso percorso
+    path = film.subject_path_m
+    if path > 0:
+        follow = bpy.data.objects.new("Follow", None)
+        scene.collection.objects.link(follow)
+        a = math.radians(subj.rotation_deg)
+        d = Vector((math.cos(a), math.sin(a), 0.0))
+        follow.location = -d * path / 2
+        follow.keyframe_insert("location", frame=1)
+        follow.location = d * path / 2
+        follow.keyframe_insert("location", frame=total)
+        props._linear(follow)
+        for fc in props.all_fcurves(follow):
+            fc.extrapolation = "LINEAR"
+        movers = [sobj] + [o for o in scene.objects if o.name.startswith(("Shot", "Target"))]
+        for o in movers:
+            o.parent = follow
+
     # --- oggetti di contorno
-    subj_r = max(7.0, subject_height(subj.kind, sz) * 0.5)
+    h_subj = subject_height(subj.kind, sz)
+    subj_r = (max(7.0, h_subj * 0.5) if h_subj > 3 else max(1.2, h_subj * 3)) + path / 2
     for prop in film.props:
         _place_prop(prop, ctx, rng, terr, sightlines, subj_r)
 
@@ -223,15 +249,25 @@ def _animate_special(obj):
         props.add_noise_motion(obj, "location", 2, 0.18, 22)
         props.add_noise_motion(obj, "rotation_euler", 0, 0.035, 18)
         props.add_noise_motion(obj, "rotation_euler", 1, 0.02, 25)
+    if obj.get("bob_small"):
+        props.add_noise_motion(obj, "location", 2, 0.006, 20)
+        props.add_noise_motion(obj, "rotation_euler", 0, 0.02, 16)
+        props.add_noise_motion(obj, "rotation_euler", 2, 0.05, 45)
     if obj.get("sway"):
         props.add_noise_motion(obj, "rotation_euler", 1, 0.01, 40)
 
 
 def _place_prop(prop: Prop, ctx, rng: random.Random, terr: T.Terrain, sightlines, subj_r: float):
+    if prop.kind == "fish":
+        props.fish_school(ctx, rng, terr, prop.count, prop.x, prop.y, max(prop.spread, 3.0))
+        return
+    if prop.kind == "fireflies":
+        props.fireflies(ctx, rng, terr, prop.count, prop.x, prop.y, max(prop.spread, 3.0))
+        return
     builder = props.BUILDERS[prop.kind]
     if prop.count <= 1:
         x, y = prop.x, prop.y
-        if prop.kind == "sailboat":
+        if prop.kind in FLOATING:
             z = terr.water_level if terr.water_level is not None else terr.surface(x, y)
         else:
             x, y = _on_land(terr, x, y)
@@ -256,7 +292,7 @@ def _place_prop(prop: Prop, ctx, rng: random.Random, terr: T.Terrain, sightlines
         v.hide_render = True
     placed = 0
     tries = 0
-    clearance = {"tree": 6.0, "pine": 5.0, "rock": 2.5}.get(prop.kind, 4.0)
+    clearance = {"tree": 6.0, "pine": 5.0, "rock": 2.5, "reed": 0.6, "lilypad": 0.3}.get(prop.kind, 4.0)
     while placed < prop.count and tries < prop.count * 30:
         tries += 1
         r = prop.spread * math.sqrt(rng.random())
@@ -265,7 +301,15 @@ def _place_prop(prop: Prop, ctx, rng: random.Random, terr: T.Terrain, sightlines
         if math.hypot(x, y) < subj_r + clearance:
             continue
         h = terr.height(x, y)
-        if terr.water_level is not None and h < terr.water_level + 0.5:
+        wl = terr.water_level
+        if prop.kind == "lilypad":  # sull'acqua, non troppo vicino alla riva
+            if wl is None or h > wl - 0.35:
+                continue
+            h = wl + 0.002
+        elif prop.kind == "reed":  # fascia della riva, anche con i piedi nell'acqua
+            if wl is None or not (wl - 0.4 < h < wl + 0.6):
+                continue
+        elif wl is not None and h < wl + 0.5:
             continue
         if prop.kind in ("tree", "pine") and (terr.slope(x, y) > 0.75 or h > 420):
             continue
@@ -277,9 +321,12 @@ def _place_prop(prop: Prop, ctx, rng: random.Random, terr: T.Terrain, sightlines
         bpy.context.scene.collection.objects.link(obj)
         obj.hide_render = False
         s = prop.scale * rng.uniform(0.7, 1.3)
-        _place(obj, x, y, h - (0.3 if prop.kind != "rock" else 0.4 * s), rng.uniform(0, 360), s)
-        obj.rotation_euler.x = rng.uniform(-0.04, 0.04)
-        obj.rotation_euler.y = rng.uniform(-0.04, 0.04)
+        sink = {"rock": 0.4 * s, "lilypad": 0.0, "reed": 0.05}.get(prop.kind, 0.3)
+        _place(obj, x, y, h - sink, rng.uniform(0, 360), s)
+        if prop.kind != "lilypad":
+            obj.rotation_euler.x = rng.uniform(-0.04, 0.04)
+            obj.rotation_euler.y = rng.uniform(-0.04, 0.04)
+        _animate_special(obj)
         placed += 1
 
 
@@ -312,7 +359,8 @@ def _render_settings(scene, film: Film, q: dict, aspect: str, fps: int, total: i
     scene.render.use_persistent_data = True
 
     ratio = ASPECTS.get(aspect, 2.39)
-    width = q["width"] if ratio >= 1 else round(q["width"] * 9 / 16)
+    # formati verticali/quadrati (Instagram): in qualita' alta 1080x1920, 1080x1350, 1080x1080
+    width = q["width"] if ratio > 1 else round(q["width"] * 9 / 16)
     height = round(width / ratio)
     scene.render.resolution_x = width - width % 2
     scene.render.resolution_y = height - height % 2

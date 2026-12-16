@@ -180,7 +180,7 @@ def build_fog(world: World, base_z: float = 0.0, center=(0.0, 0.0)):
     e' bassa, mentre in quota l'aria e' quasi trasparente.
     """
     env = world.environment
-    size = {"city": 1200.0, "mountains": 9000.0, "lake": 9000.0}.get(env, 5000.0)
+    size = {"city": 1200.0, "mountains": 9000.0, "lake": 9000.0, "pond": 1500.0}.get(env, 5000.0)
     haze_h = {"mountains": 1200.0, "lake": 900.0, "city": 150.0}.get(env, 300.0)
     haze = 0.00012 + 0.0004 * world.fog
     objs = [_volume_box("Haze", haze, size, base_z - 30, haze_h, center)]
@@ -188,7 +188,7 @@ def build_fog(world: World, base_z: float = 0.0, center=(0.0, 0.0)):
     if world.weather in ("rain", "storm", "snow"):
         ground += 0.0025
     if ground > 0.0005:
-        thick = 25.0 + 35.0 * world.fog
+        thick = 3.0 + 6.0 * world.fog if env == "pond" else 25.0 + 35.0 * world.fog  # bruma bassa sullo stagno
         objs.append(_volume_box("GroundFog", ground, min(size, 2500.0), base_z - 15, thick, center))
     return objs
 

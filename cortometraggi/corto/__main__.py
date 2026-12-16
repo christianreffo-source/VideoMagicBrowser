@@ -5,6 +5,7 @@ Esempi:
   python -m corto "Una baita tra i pini sotto la neve, di notte" --qualita standard
   python -m corto --solo-sceneggiatura "Un monolite nero nel deserto all'alba" -o film/monolite
   python -m corto --sceneggiatura film/monolite/sceneggiatura.json --qualita alta
+  python -m corto --storia storia.txt --formato 9:16 --qualita alta     # Reel Instagram 1080x1920
 """
 
 from __future__ import annotations
@@ -25,10 +26,12 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="corto", description="Genera un cortometraggio fotorealistico da una descrizione.")
     p.add_argument("descrizione", nargs="?", help="Descrizione libera del cortometraggio.")
     p.add_argument("--sceneggiatura", type=Path, help="Usa una sceneggiatura JSON gia' pronta (anche modificata a mano).")
+    p.add_argument("--storia", type=Path, help="File di testo con una storia: scene separate da una riga vuota, titolo opzionale '# Titolo'.")
     p.add_argument("-o", "--output", type=Path, help="Cartella di output (default: film/<titolo>).")
     p.add_argument("--durata", type=float, help="Durata in secondi (altrimenti dedotta dalla descrizione, default 20).")
     p.add_argument("--qualita", choices=["bozza", "standard", "alta"], default="bozza")
-    p.add_argument("--formato", choices=["2.39", "16:9", "9:16", "1:1"], default="2.39", help="Rapporto d'aspetto.")
+    p.add_argument("--formato", choices=["2.39", "16:9", "9:16", "4:5", "1:1"], default="2.39",
+                   help="Rapporto d'aspetto. Instagram: 9:16 per Reel e Storie, 4:5 o 1:1 per il feed.")
     p.add_argument("--fps", type=int, default=24)
     p.add_argument("--regista", choices=["auto", "claude", "regole"], default="auto",
                    help="auto: usa Claude se ci sono credenziali, altrimenti il regista a regole.")
@@ -40,6 +43,17 @@ def main(argv: list[str] | None = None) -> int:
 
     from .director import make_film
     from .pipeline import load_film, render
+
+    if args.storia:
+        from .pipeline import render_story
+        use_ai = {"auto": None, "claude": True, "regole": False}[args.regista]
+        out = args.output or Path("film") / _slug(args.storia.stem)
+        result = render_story(args.storia.read_text(encoding="utf-8"), out, scene_seconds=args.durata, use_ai=use_ai,
+                              quality=args.qualita, aspect=args.formato, fps=args.fps, storyboard_only=args.storyboard,
+                              music=not args.senza_musica, seed=args.seed)
+        for k, v in result.items():
+            print(f"[ok] {k}: {v}")
+        return 0
 
     if args.sceneggiatura:
         film = load_film(args.sceneggiatura)

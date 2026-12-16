@@ -22,7 +22,7 @@ descrizione ──► REGISTA ──► sceneggiatura.json ──► MOTORE 3D �
    - Senza credenziali usa un regista a regole (parole chiave in italiano e in inglese) che segue una grammatica
      cinematografica classica: establishing shot, campo lungo, orbita, dettaglio in tele, gru, chiusura.
 2. **Motore** (`corto/engine/`): costruisce la scena in Blender, tutta procedurale, senza asset esterni:
-   - terreni generati da rumore frattale per mare con isolotto, deserto, montagne, bosco, prato, lago e città;
+   - terreni generati da rumore frattale per mare con isolotto, deserto, montagne, bosco, prato, lago, stagno e città;
    - oceano simulato con onde FFT e schiuma, acqua del lago con assorbimento volumetrico;
    - cielo fisico a scattering multiplo con il sole nella posizione giusta per l'ora scelta, nuvole, stelle,
      foschia volumetrica con raggi di luce, pioggia e neve come particelle, fulmini;
@@ -30,6 +30,8 @@ descrizione ──► REGISTA ──► sceneggiatura.json ──► MOTORE 3D �
      con subsurface, legno, pietra, vernice auto con clearcoat, vetro, facciate con finestre accese di notte;
    - oggetti di scena: faro (con fascio rotante di notte), barca a vela che dondola, baita, monolite, rocce, alberi,
      pini, lampioni, auto, torre, rovine, figura umana, falò;
+   - fauna e flora dello stagno: papera (germano reale con testa iridescente) che nuota seguita dalla camera,
+     pesci rossi che girano sott'acqua, canne, ninfee con fiori, lucciole che volano e pulsano;
    - camera: carrellate, orbite, panoramiche, gru, sorvoli e carrelli laterali con easing, fuoco automatico sul
      soggetto e leggero effetto camera a mano;
    - render con **Cycles** (path tracing), tone mapping AgX con look scelto in base al mood, denoising OpenImageDenoise.
@@ -79,12 +81,45 @@ python -m corto --storyboard --sceneggiatura film/faro/sceneggiatura.json -o fil
 python -m corto --sceneggiatura film/faro/sceneggiatura.json -o film/faro --qualita standard
 ```
 
+### Una storia in più scene
+
+Scrivi la storia in un file di testo: ogni paragrafo (separato da una riga vuota) è una scena, e la prima riga
+`# Titolo` è facoltativa. Ogni scena viene girata come un cortometraggio a sé, poi le scene vengono montate in
+sequenza con dissolvenze incrociate di immagine e audio.
+
+```text
+# Il viaggio
+Un faro solitario su uno scoglio al tramonto, mare mosso.
+
+Una barca a vela in mezzo al mare in tempesta, di notte.
+
+All'alba una papera nuota in uno stagno calmo tra le ninfee.
+```
+
+```bash
+python -m corto --storia storia.txt --durata 8
+```
+
+`--durata` qui è la durata di ogni scena.
+
+### Formati per Instagram
+
+| Uso | Opzione | Risoluzione con `--qualita alta` |
+|---|---|---|
+| Reel e Storie | `--formato 9:16` | 1080 × 1920 |
+| Post verticale nel feed | `--formato 4:5` | 1080 × 1350 |
+| Post quadrato | `--formato 1:1` | 1080 × 1080 |
+
+```bash
+python -m corto --storia storia.txt --formato 9:16 --qualita alta
+```
+
 Opzioni principali:
 
 | Opzione | Valori | Note |
 |---|---|---|
 | `--qualita` | `bozza` (854 px, 16 campioni), `standard` (1280 px, 64), `alta` (1920 px, 160) | più qualità, più tempo |
-| `--formato` | `2.39` (cinemascope), `16:9`, `9:16` (verticale), `1:1` | |
+| `--formato` | `2.39` (cinemascope), `16:9`, `9:16`, `4:5`, `1:1` | vedi i formati Instagram |
 | `--durata` | secondi | altrimenti dedotta dal testo ("20 secondi"), default 20 |
 | `--regista` | `auto`, `claude`, `regole` | |
 | `--fps` | default 24 | |
@@ -100,8 +135,9 @@ Per rifare tutto, cancella la cartella `fotogrammi/` (e `storyboard/` per lo sto
 
 Il path tracing è fisicamente accurato ma costoso. Su CPU a 4 core, in qualità `bozza`, servono circa 5-15 secondi
 a fotogramma (dipende da nebbia volumetrica, oceano ed erba): 20 secondi di film sono 480 fotogrammi, quindi
-1-2 ore. Una GPU NVIDIA o AMD riduce molto i tempi: in `corto/engine/scene.py` imposta `cy.device = "GPU"` e
-abilita il dispositivo nelle preferenze di Cycles.
+1-2 ore. Una GPU NVIDIA (CUDA/OptiX), AMD Radeon RX 6000 o più recente (HIP) o Intel Arc (oneAPI) riduce molto
+i tempi: in `corto/engine/scene.py` imposta `cy.device = "GPU"` e abilita il dispositivo nelle preferenze di Cycles.
+Le grafiche integrate Intel UHD/Iris non sono supportate da Cycles: con quelle si usa la CPU.
 
 ## Esempi di descrizioni
 
@@ -122,7 +158,7 @@ I test coprono il regista a regole e la sceneggiatura, e non richiedono Blender.
 
 ## Limiti
 
-- Un solo luogo per cortometraggio (niente cambi di scena tra le inquadrature).
+- Un solo luogo per scena: per cambiare luogo usa una storia in più scene.
 - Le persone sono sagome viste da lontano: niente volti, recitazione o dialoghi.
 - Il catalogo di oggetti e ambienti è quello elencato sopra. Per aggiungerne uno: una funzione in
   `corto/engine/props.py` registrata in `BUILDERS`, più il nome in `PropKind` dentro `corto/schema.py`.

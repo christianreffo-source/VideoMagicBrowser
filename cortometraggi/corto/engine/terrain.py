@@ -51,8 +51,10 @@ class Terrain:
         self.h0 = self.raw(0.0, 0.0)
 
     def height(self, x: float, y: float) -> float:
-        r = math.hypot(x, y)
         h = self.raw(x, y)
+        if self.pad <= 0:
+            return h
+        r = math.hypot(x, y)
         t = _smooth(self.pad, self.pad * 2.6, r)
         return self.h0 + (h - self.h0) * t
 
@@ -103,6 +105,14 @@ def make_terrain(env: str, seed: int = 0) -> Terrain:
             basin = _smooth(170, 250, dl)
             return -7 + (base + mtn + 7) * basin
         return Terrain(env, raw, 6000, 0.0, pad=9.0)
+    if env == "pond":
+        def raw(x, y):
+            r = math.hypot(x, y) * (1 + 0.18 * fbm(x / 9, y / 9, 3, s + 4))
+            meadow = 0.35 + 7 * fbm(x / 160, y / 160, 4, s) * _smooth(25, 90, r) + 0.5 * fbm(x / 25, y / 25, 3, s + 5)
+            bottom = -1.25 + 0.25 * fbm(x / 3.5, y / 3.5, 3, s + 8)
+            shore = _smooth(12.0, 19.0, r)
+            return bottom + (meadow - bottom) * shore
+        return Terrain(env, raw, 1600, 0.0, pad=0.0)
     if env == "ocean":
         def raw(x, y):
             r = math.hypot(x, y)

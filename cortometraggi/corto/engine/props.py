@@ -423,10 +423,170 @@ def bonfire(ctx, rng):
     return obj
 
 
+def duck(ctx, rng):
+    """Germano reale maschio, lungo circa 55 cm, rivolto verso +X, linea di galleggiamento a z=0."""
+    b = MeshBuilder("Duck")
+    body_m = M.feathers((0.2, 0.2, 0.19), 0.2, name="DuckBody")
+    chest_m = M.feathers((0.12, 0.045, 0.02), 0.25, name="DuckChest")
+    head_m = M.feathers((0.01, 0.09, 0.03), 0.3, iridescent=True, name="DuckHead")
+    wing_m = M.feathers((0.12, 0.1, 0.075), 0.3, name="DuckWing")
+    tail_m = M.feathers((0.03, 0.03, 0.03), 0.2, name="DuckTail")
+    ring_m = M.feathers((0.85, 0.85, 0.82), 0.05, name="DuckRing")
+    beak_m = M.simple((0.75, 0.6, 0.08), 0.35, coat=0.6, name="Beak")
+    eye_m = M.simple((0.003, 0.002, 0.002), 0.05, coat=1.0, name="Eye")
+    v = b.sphere(body_m, 1.0, loc=(-0.02, 0, 0.035), scale=(0.27, 0.13, 0.1), subdiv=4)
+    for vert in v:  # coda leggermente rialzata, ventre piatto sotto l'acqua
+        if vert.co.x < -0.12:
+            vert.co.z += (-0.12 - vert.co.x) * 0.45
+        if vert.co.z < -0.03:
+            vert.co.z = -0.03 + (vert.co.z + 0.03) * 0.4
+    b.sphere(chest_m, 1.0, loc=(0.15, 0, 0.065), scale=(0.12, 0.115, 0.1), subdiv=4)
+    for sgn in (-1, 1):
+        b.sphere(wing_m, 1.0, loc=(-0.05, sgn * 0.085, 0.085), scale=(0.17, 0.05, 0.065), subdiv=3, rot=(sgn * 0.25, -0.12, 0))
+    b.cylinder(tail_m, 0.04, 0.005, 0.12, loc=(-0.31, 0, 0.11), rot=(0, -math.radians(70), 0), segments=12, scale=(1, 1.4, 1))
+    b.cylinder(chest_m, 0.05, 0.04, 0.16, loc=(0.205, 0, 0.17), rot=(0, math.radians(12), 0), segments=16)
+    b.cylinder(ring_m, 0.045, 0.045, 0.012, loc=(0.205, 0, 0.165), rot=(0, math.radians(12), 0), segments=20)
+    b.cylinder(head_m, 0.042, 0.048, 0.08, loc=(0.22, 0, 0.225), rot=(0, math.radians(12), 0), segments=16)
+    b.sphere(head_m, 0.058, loc=(0.235, 0, 0.285), scale=(1.25, 0.82, 0.92), subdiv=3)
+    bk = b.cylinder(beak_m, 0.024, 0.014, 0.075, loc=(0.32, 0, 0.272), rot=(0, math.radians(97), 0), segments=14, scale=(0.55, 1.0, 1.0))
+    for vert in bk:
+        vert.co.z -= max(0.0, vert.co.x - 0.33) * 0.25
+    for sgn in (-1, 1):
+        b.sphere(eye_m, 0.008, loc=(0.262, sgn * 0.043, 0.297), subdiv=2)
+    obj = b.build()
+    obj["bob_small"] = True
+    return obj
+
+
+def _fish_mesh(rng):
+    b = MeshBuilder("Fish")
+    m = M.fish_scales(rng.choice([(0.9, 0.25, 0.02), (0.85, 0.4, 0.05), (0.8, 0.12, 0.02)]))
+    L = rng.uniform(0.16, 0.3)
+    v = b.sphere(m, 1.0, scale=(L / 2, L * 0.11, L * 0.2), subdiv=3)
+    for vert in v:  # corpo affusolato verso la coda
+        if vert.co.x < 0:
+            k = 1 + vert.co.x / (L / 2) * 0.6
+            vert.co.y *= k
+            vert.co.z *= k
+    tail = b.bm
+    t0 = -L / 2
+    verts = [tail.verts.new((t0 + 0.01, 0, 0)), tail.verts.new((t0 - L * 0.28, 0, L * 0.16)), tail.verts.new((t0 - L * 0.22, 0, 0)),
+             tail.verts.new((t0 - L * 0.28, 0, -L * 0.14))]
+    f = tail.faces.new(verts)
+    f.material_index = b._mat_index(m)
+    obj = b.build()
+    obj.modifiers.new("Solid", "SOLIDIFY").thickness = 0.003
+    return obj
+
+
+def fish_school(ctx, rng, terr, count, cx, cy, spread, avoid=None):
+    """Pesci che nuotano in cerchi sotto la superficie, ognuno con il suo raggio e la sua velocita'."""
+    frames = ctx["frames"]
+    fps = ctx["fps"]
+    placed = 0
+    tries = 0
+    while placed < count and tries < count * 40:
+        tries += 1
+        r = spread * math.sqrt(rng.random())
+        a = rng.uniform(0, math.tau)
+        x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+        h = terr.height(x, y)
+        if terr.water_level is None or h > terr.water_level - 0.55:
+            continue
+        z = max(h + 0.18, -rng.uniform(0.25, 0.55))
+        pivot = bpy.data.objects.new("FishPivot", None)
+        bpy.context.scene.collection.objects.link(pivot)
+        pivot.location = (x, y, z)
+        fish = _fish_mesh(rng)
+        radius = rng.uniform(0.5, 1.8)
+        fish.parent = pivot
+        fish.location = (radius, 0, 0)
+        direction = rng.choice((-1, 1))
+        fish.rotation_euler = (0, 0, direction * math.pi / 2)
+        speed = rng.uniform(0.15, 0.45) / radius  # rad/s
+        a0 = rng.uniform(0, math.tau)
+        pivot.rotation_euler = (0, 0, a0)
+        pivot.keyframe_insert("rotation_euler", index=2, frame=1)
+        pivot.rotation_euler = (0, 0, a0 + direction * speed * frames / fps)
+        pivot.keyframe_insert("rotation_euler", index=2, frame=frames + 1)
+        _linear(pivot)
+        add_noise_motion(fish, "rotation_euler", 2, 0.12, 6)  # colpi di coda
+        add_noise_motion(fish, "location", 2, 0.05, 30)
+        placed += 1
+
+
+def reed(ctx, rng):
+    b = MeshBuilder("Reeds")
+    blade = M.foliage((0.12, 0.17, 0.05), variation=0.3, name="ReedBlade")
+    head = M.simple((0.12, 0.06, 0.025), 0.8, name="Cattail")
+    for i in range(rng.randint(10, 18)):
+        a = rng.uniform(0, math.tau)
+        r = rng.uniform(0, 0.35)
+        h = rng.uniform(0.9, 1.9)
+        lean = rng.uniform(0.0, 0.18)
+        x, y = r * math.cos(a), r * math.sin(a)
+        rot = (math.cos(a) * lean, math.sin(a) * lean, 0)
+        b.cylinder(blade, 0.008, 0.0015, h, loc=(x, y, h / 2), rot=(rot[1], -rot[0], 0), segments=5)
+        if rng.random() < 0.3:
+            top = (x + math.sin(lean) * h * math.cos(a) * 0.5, y + math.sin(lean) * h * math.sin(a) * 0.5, h * 0.85)
+            b.cylinder(head, 0.016, 0.016, 0.16, loc=top, rot=(rot[1], -rot[0], 0), segments=10)
+    obj = b.build()
+    obj["sway"] = True
+    return obj
+
+
+def lilypad_obj(ctx, rng):
+    b = MeshBuilder("LilyPad")
+    r = rng.uniform(0.12, 0.26)
+    res = bmesh.ops.create_circle(b.bm, cap_ends=True, segments=28, radius=r)
+    notch = rng.uniform(0, math.tau)
+    for v in res["verts"]:
+        ang = math.atan2(v.co.y, v.co.x)
+        d = abs((ang - notch + math.pi) % math.tau - math.pi)
+        if d < 0.25 and v.co.length > 0.01:
+            v.co *= 0.25
+    b._finish(res["verts"], M.lilypad(), True)
+    if rng.random() < 0.18:  # qualche fiore
+        petal = M.simple((0.9, 0.75, 0.8), 0.5, name="LilyPetal")
+        for k in range(8):
+            a = k / 8 * math.tau
+            b.sphere(petal, 0.03, loc=(0.03 * math.cos(a), 0.03 * math.sin(a), 0.025), scale=(1.6, 0.6, 0.5), rot=(0, -0.6, a), subdiv=2)
+        b.sphere(M.simple((0.9, 0.7, 0.1), 0.6, name="LilyCenter"), 0.015, loc=(0, 0, 0.035), subdiv=2)
+    obj = b.build()
+    obj.modifiers.new("Solid", "SOLIDIFY").thickness = 0.004
+    return obj
+
+
+def fireflies(ctx, rng, terr, count, cx, cy, spread):
+    """Insetti luminosi: volo erratico (rumore sulle tre coordinate) e luce che pulsa."""
+    mat = M.glow_bug()
+    me_b = MeshBuilder("Firefly")
+    me_b.sphere(mat, 0.006, subdiv=2)
+    proto = me_b.build(link=False)
+    for i in range(count):
+        r = spread * math.sqrt(rng.random())
+        a = rng.uniform(0, math.tau)
+        x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+        z = terr.surface(x, y) + rng.uniform(0.15, 1.6)
+        o = proto.copy()
+        bpy.context.scene.collection.objects.link(o)
+        o.location = (x, y, z)
+        for axis, amp in ((0, 0.5), (1, 0.5), (2, 0.25)):
+            add_noise_motion(o, "location", axis, amp, rng.uniform(40, 90))
+        o.color = (0.5, 1, 1, 1)
+        o.keyframe_insert("color", index=0, frame=1)
+        fc = _fcurve(o, "color", 0)
+        if fc is not None:
+            mod = fc.modifiers.new("NOISE")
+            mod.strength = 1.6
+            mod.scale = rng.uniform(8, 20)
+            mod.phase = rng.uniform(0, 500)
+
+
 BUILDERS = {
     "lighthouse": lighthouse, "sailboat": sailboat, "cabin": cabin, "monolith": monolith, "rock": rock,
     "tree": tree, "pine": pine, "streetlamp": streetlamp, "car": car, "tower": tower, "ruins": ruins,
-    "figure": figure, "bonfire": bonfire,
+    "figure": figure, "bonfire": bonfire, "duck": duck, "reed": reed, "lilypad": lilypad_obj,
 }
 
 
