@@ -2,7 +2,7 @@
 # Crea «La barca vuota»: short animato 2D verticale 9:16 (50 s) per Instagram Reels.
 # Uso:   ./crea_barca_vuota.sh                 (video finale 1080x1920)
 #        ./crea_barca_vuota.sh --anteprima     (meta' risoluzione, piu' veloce)
-#        ./crea_barca_vuota.sh --voce paola    (voce femminile al posto di Riccardo)
+#        ./crea_barca_vuota.sh --voce riccardo (voce maschile al posto di Paola)
 set -e
 cd "$(dirname "$0")"
 

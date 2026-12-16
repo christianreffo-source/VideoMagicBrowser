@@ -19,7 +19,7 @@ def main(argv=None) -> int:
     ap.add_argument("-o", "--uscita", default="film/barca_vuota", help="cartella di uscita")
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--anteprima", action="store_true", help="meta' risoluzione (540x960), veloce")
-    ap.add_argument("--voce", default="riccardo", choices=sorted(VOCI), help="voce narrante")
+    ap.add_argument("--voce", default="paola", choices=sorted(VOCI), help="voce narrante")
     ap.add_argument("--lentezza", type=float, default=1.25, help="lentezza della voce (1 = normale)")
     ap.add_argument("--senza-voce", action="store_true")
     ap.add_argument("--senza-musica", action="store_true")

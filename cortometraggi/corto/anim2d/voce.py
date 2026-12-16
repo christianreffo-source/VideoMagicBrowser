@@ -18,7 +18,7 @@ VOCI = {
 CACHE = Path.home() / ".cache" / "corto" / "voci"
 
 
-def carica_voce(nome: str = "riccardo"):
+def carica_voce(nome: str = "paola"):
     """Restituisce la voce Piper pronta, scaricandola se manca. None se non disponibile."""
     try:
         import piper_tts
@@ -75,7 +75,7 @@ def pronuncia(voce, testo: str, sr: int, lentezza: float = 1.15, pausa: float = 
     return _resample(audio, sr_v, sr).astype(np.float32)
 
 
-def traccia_voce(scene, durata: float, sr: int, nome: str = "riccardo", lentezza: float = 1.25):
+def traccia_voce(scene, durata: float, sr: int, nome: str = "paola", lentezza: float = 1.25):
     """Costruisce la traccia della voce narrante sincronizzata ai tempi delle scene.
 
     Se una battuta non entra nella sua scena, viene detta un poco piu' svelta (mai sotto 0.9).

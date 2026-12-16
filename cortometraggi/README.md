@@ -179,7 +179,7 @@ pianoforte sintetizzato, suoni d'acqua, testi in Cormorant Garamond.
 ```bash
 ./crea_barca_vuota.sh                 # video finale: film/barca_vuota/la_barca_vuota.mp4
 ./crea_barca_vuota.sh --anteprima     # meta' risoluzione, piu' veloce
-./crea_barca_vuota.sh --voce paola    # voce femminile
+./crea_barca_vuota.sh --voce riccardo # voce maschile (predefinita: Paola)
 python -m corto.anim2d --fotogrammi 3,22,38   # solo immagini di prova
 ```
 
