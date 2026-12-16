@@ -138,7 +138,8 @@ def _water(film: Film, info: SceneInfo, q: dict):
         obj.location = (T.LAKE_CENTER[0], T.LAKE_CENTER[1], 0.0)
 
 
-def build_scene(film: Film, quality: str = "bozza", aspect: str = "2.39", fps: int = 24, seed: int = 1) -> SceneInfo:
+def build_scene(film: Film, quality: str = "bozza", aspect: str = "2.39", fps: int = 24, seed: int = 1,
+                gpu: bool = False) -> SceneInfo:
     reset()
     q = QUALITY[quality]
     rng = random.Random(seed)
@@ -230,7 +231,7 @@ def build_scene(film: Film, quality: str = "bozza", aspect: str = "2.39", fps: i
         atmosphere.build_fog(world, base_z)
     atmosphere.build_precipitation(world, total, fps, center=(0, 0, base_z), extent=170.0)
 
-    _render_settings(scene, film, q, aspect, fps, total, sky)
+    _render_settings(scene, film, q, aspect, fps, total, sky, gpu)
     return info
 
 
@@ -330,10 +331,37 @@ def _place_prop(prop: Prop, ctx, rng: random.Random, terr: T.Terrain, sightlines
         placed += 1
 
 
-def _render_settings(scene, film: Film, q: dict, aspect: str, fps: int, total: int, sky: dict):
+def enable_gpu() -> str | None:
+    """Attiva la GPU per Cycles se ce n'e' una supportata. Restituisce il backend usato oppure None (CPU)."""
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+    except KeyError:
+        return None
+    for backend in ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL"):
+        try:
+            prefs.compute_device_type = backend
+        except TypeError:
+            continue
+        prefs.refresh_devices()
+        gpus = [d for d in prefs.devices if d.type == backend]
+        if gpus:
+            for d in prefs.devices:
+                d.use = d.type == backend
+            return f"{backend}: " + ", ".join(d.name for d in gpus)
+    return None
+
+
+def _render_settings(scene, film: Film, q: dict, aspect: str, fps: int, total: int, sky: dict, gpu: bool = False):
     scene.render.engine = "CYCLES"
     cy = scene.cycles
     cy.device = "CPU"
+    if gpu:
+        used = enable_gpu()
+        if used:
+            cy.device = "GPU"
+            print(f"[gpu] rendering su {used}")
+        else:
+            print("[gpu] nessuna GPU compatibile con Cycles trovata: uso la CPU")
     cy.samples = q["samples"]
     cy.use_adaptive_sampling = True
     cy.adaptive_threshold = 0.04

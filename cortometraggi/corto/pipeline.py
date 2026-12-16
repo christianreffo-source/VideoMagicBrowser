@@ -16,7 +16,7 @@ def _fmt(seconds: float) -> str:
 
 
 def render(film: Film, out_dir: Path, quality: str = "bozza", aspect: str = "2.39", fps: int = 24,
-           storyboard_only: bool = False, music: bool = True, seed: int = 1, title_card: bool = True) -> dict:
+           storyboard_only: bool = False, music: bool = True, seed: int = 1, title_card: bool = True, gpu: bool = False) -> dict:
     import bpy  # Blender come modulo Python
 
     from . import audio, editor
@@ -26,7 +26,7 @@ def render(film: Film, out_dir: Path, quality: str = "bozza", aspect: str = "2.3
     (out_dir / "sceneggiatura.json").write_text(film.model_dump_json(indent=2), encoding="utf-8")
 
     t0 = time.time()
-    info = build_scene(film, quality=quality, aspect=aspect, fps=fps, seed=seed)
+    info = build_scene(film, quality=quality, aspect=aspect, fps=fps, seed=seed, gpu=gpu)
     scene = bpy.context.scene
     print(f"[scena] costruita in {time.time() - t0:.1f}s - {len(film.shots)} inquadrature, {info.total_frames} fotogrammi, "
           f"{scene.render.resolution_x}x{scene.render.resolution_y}, {scene.cycles.samples} campioni")

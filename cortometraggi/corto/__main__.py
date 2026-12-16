@@ -38,6 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--solo-sceneggiatura", action="store_true", help="Scrive solo la sceneggiatura JSON, senza rendering.")
     p.add_argument("--storyboard", action="store_true", help="Rende solo un fotogramma per inquadratura (veloce).")
     p.add_argument("--senza-musica", action="store_true")
+    p.add_argument("--gpu", action="store_true", help="Usa la scheda video (NVIDIA, AMD, Intel Arc, Apple) se Cycles la supporta.")
     p.add_argument("--seed", type=int, default=1)
     args = p.parse_args(argv)
 
@@ -50,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
         out = args.output or Path("film") / _slug(args.storia.stem)
         result = render_story(args.storia.read_text(encoding="utf-8"), out, scene_seconds=args.durata, use_ai=use_ai,
                               quality=args.qualita, aspect=args.formato, fps=args.fps, storyboard_only=args.storyboard,
-                              music=not args.senza_musica, seed=args.seed)
+                              music=not args.senza_musica, seed=args.seed, gpu=args.gpu)
         for k, v in result.items():
             print(f"[ok] {k}: {v}")
         return 0
@@ -80,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     result = render(film, out, quality=args.qualita, aspect=args.formato, fps=args.fps,
-                    storyboard_only=args.storyboard, music=not args.senza_musica, seed=args.seed)
+                    storyboard_only=args.storyboard, music=not args.senza_musica, seed=args.seed, gpu=args.gpu)
     for k, v in result.items():
         if v:
             print(f"[ok] {k}: {v}")
