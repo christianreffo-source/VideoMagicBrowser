@@ -41,11 +41,27 @@ descrizione ──► REGISTA ──► sceneggiatura.json ──► MOTORE 3D �
 
 ## Installazione
 
-Serve Python 3.11 o più recente e `ffmpeg` nel `PATH`.
+Serve **Python 3.13** (il modulo `bpy` di Blender 5.3 funziona solo con questa versione) e `ffmpeg`.
+Il modo più semplice per avere Python 3.13 su qualunque Linux è [uv](https://docs.astral.sh/uv/), che lo scarica da sé.
 
 ```bash
-cd cortometraggi
-python -m venv .venv
+sudo apt install ffmpeg git curl
+```
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+```bash
+git clone -b claude/serene-babbage-efakrn https://github.com/christianreffo-source/prova.git
+```
+
+```bash
+cd prova/cortometraggi
+```
+
+```bash
+uv venv -p 3.13 .venv
 ```
 
 ```bash
@@ -53,7 +69,7 @@ source .venv/bin/activate
 ```
 
 ```bash
-pip install -r requirements.txt pytest
+uv pip install -r requirements.txt pytest
 ```
 
 `bpy` è Blender intero distribuito come modulo Python (circa 400 MB): non serve installare Blender a parte.
@@ -62,6 +78,27 @@ Per la regia con Claude (facoltativo):
 
 ```bash
 ant auth login   # oppure: export ANTHROPIC_API_KEY=...
+```
+
+### Rendering sulla scheda video NVIDIA
+
+Serve il driver proprietario NVIDIA. Controlla che la scheda sia vista dal sistema:
+
+```bash
+nvidia-smi
+```
+
+Se il comando non esiste, installa il driver consigliato (Ubuntu) e riavvia:
+
+```bash
+sudo ubuntu-drivers install
+```
+
+Poi aggiungi `--gpu` a qualsiasi comando. All'avvio il programma scrive quale scheda usa (`[gpu] rendering su OPTIX: ...`)
+oppure avvisa che è tornato alla CPU.
+
+```bash
+python -m corto --gpu "Una papera che nuota in uno stagno all'alba, 10 secondi, pesci, nuvole, luci e insetti"
 ```
 
 ## Uso
