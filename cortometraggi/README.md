@@ -168,6 +168,25 @@ Nella cartella di output trovi `sceneggiatura.json`, `scena.blend` (apribile in 
 Il rendering **riprende da dove si era fermato**: i fotogrammi già presenti non vengono ricalcolati.
 Per rifare tutto, cancella la cartella `fotogrammi/` (e `storyboard/` per lo storyboard).
 
+## Animazione 2D: «La barca vuota» (Reels 9:16)
+
+Oltre al motore realistico c'e' un secondo motore, in `corto/anim2d/`, per animazioni 2D
+minimali in stile pastello disegnate con Skia: un fotogramma richiede pochi centesimi di
+secondo, quindi niente GPU e niente Blender. Il primo film e' «La barca vuota» (parabola zen,
+50 s, 1080x1920, 30 fps): 7 scene con dissolvenze, voce narrante italiana (Piper, in locale),
+pianoforte sintetizzato, suoni d'acqua, testi in Cormorant Garamond.
+
+```bash
+./crea_barca_vuota.sh                 # video finale: film/barca_vuota/la_barca_vuota.mp4
+./crea_barca_vuota.sh --anteprima     # meta' risoluzione, piu' veloce
+./crea_barca_vuota.sh --voce paola    # voce femminile
+python -m corto.anim2d --fotogrammi 3,22,38   # solo immagini di prova
+```
+
+La prima volta scarica la voce (30-60 MB) in `~/.cache/corto/voci`. Sceneggiatura, tempi e
+testi sono in `SCENE` in `corto/anim2d/barca_vuota.py`; la musica in `score()` in `suono.py`.
+Il font Cormorant Garamond e' distribuito con licenza SIL OFL (`corto/anim2d/fonts/OFL.txt`).
+
 ## Tempi di rendering
 
 Il path tracing è fisicamente accurato ma costoso. Su CPU a 4 core, in qualità `bozza`, servono circa 5-15 secondi

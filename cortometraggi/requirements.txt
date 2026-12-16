@@ -2,3 +2,6 @@ bpy==5.3.1
 numpy
 pydantic>=2
 anthropic>=2.21
+skia-python>=144
+piper-tts>=1.9
+pillow
