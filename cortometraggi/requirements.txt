@@ -1,0 +1,4 @@
+bpy==5.3.1
+numpy
+pydantic>=2
+anthropic>=2.21
