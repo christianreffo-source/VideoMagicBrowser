@@ -51,7 +51,7 @@ source .venv/bin/activate
 ```
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt pytest
 ```
 
 `bpy` è Blender intero distribuito come modulo Python (circa 400 MB): non serve installare Blender a parte.
@@ -111,6 +111,14 @@ abilita il dispositivo nelle preferenze di Cycles.
 - `Una strada di città di notte sotto la pioggia, un'auto ferma sotto i lampioni, atmosfera tesa`
 - `Rovine di un tempio su una collina, nebbia al mattino, malinconico`
 - `Un viandante accanto a un falò sulla riva di un lago, di notte, stelle`
+
+## Test
+
+```bash
+python -m pytest tests
+```
+
+I test coprono il regista a regole e la sceneggiatura, e non richiedono Blender.
 
 ## Limiti
 

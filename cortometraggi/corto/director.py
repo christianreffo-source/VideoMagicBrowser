@@ -43,7 +43,7 @@ TIME_WORDS = {
     "night": ["notte", "notturno", "luna", "stelle", "mezzanotte", "night", "moon", "stars", "midnight"],
 }
 WEATHER_WORDS = {
-    "storm": ["tempesta", "temporale", "fulmini", "burrasca", "uragano", "storm", "thunder", "lightning"],
+    "storm": ["tempesta", "tempestoso", "temporale", "fulmini", "burrasca", "uragano", "storm", "stormy", "thunder", "lightning"],
     "rain": ["pioggia", "piove", "piovoso", "rain", "raining", "rainy"],
     "snow": ["neve", "nevica", "innevato", "snow", "snowy", "blizzard", "inverno", "winter"],
     "fog": ["nebbia", "foschia", "bruma", "fog", "mist", "misty", "haze"],
@@ -66,7 +66,7 @@ PROP_WORDS = {
 }
 MOOD_WORDS = {
     "melancholic": ["malinconi", "triste", "solitudine", "solitario", "nostalgi", "melanchol", "sad", "lonely", "alone"],
-    "tense": ["tensione", "paura", "minaccia", "inquietante", "thriller", "tense", "fear", "dread", "suspense"],
+    "tense": ["tensione", "tesa", "teso", "angosci", "paura", "minaccia", "inquietante", "thriller", "tense", "fear", "dread", "suspense"],
     "epic": ["epico", "maestoso", "grandioso", "immenso", "epic", "majestic", "grand"],
     "mysterious": ["mistero", "misterioso", "enigma", "strano", "mysterious", "mystery", "strange", "alieno"],
     "hopeful": ["speranza", "rinascita", "gioia", "luce nuova", "hope", "hopeful", "joy", "rebirth"],
@@ -74,17 +74,19 @@ MOOD_WORDS = {
 }
 
 
-def _score(text: str, table: dict[str, list[str]]) -> dict[str, int]:
+def _score(text: str, table: dict[str, list[str]], prefix: bool = False) -> dict[str, int]:
+    """Conta le parole chiave. prefix=True accetta radici ("malinconi" -> "malinconico")."""
     scores: dict[str, int] = {}
+    tail = "" if prefix else r"(?:s|i|e|a|o)?\b"
     for key, words in table.items():
-        n = sum(len(re.findall(r"\b" + re.escape(_norm(w)), text)) for w in words)
+        n = sum(len(re.findall(r"\b" + re.escape(_norm(w)) + tail, text)) for w in words)
         if n:
             scores[key] = n
     return scores
 
 
-def _best(text: str, table: dict[str, list[str]], default: str) -> str:
-    scores = _score(text, table)
+def _best(text: str, table: dict[str, list[str]], default: str, prefix: bool = False) -> str:
+    scores = _score(text, table, prefix)
     return max(scores, key=scores.get) if scores else default
 
 
@@ -121,7 +123,7 @@ class RuleDirector:
         env = _best(text, ENV_WORDS, "meadow")
         tod = _best(text, TIME_WORDS, "golden_hour")
         weather = _best(text, WEATHER_WORDS, "clear")
-        mood = _best(text, MOOD_WORDS, {"night": "mysterious", "storm": "tense"}.get(tod, "serene") if weather != "storm" else "tense")
+        mood = _best(text, MOOD_WORDS, {"night": "mysterious"}.get(tod, "serene") if weather != "storm" else "tense", prefix=True)
 
         props_found = sorted(_score(text, PROP_WORDS).items(), key=lambda kv: -kv[1])
         kinds = [k for k, _ in props_found]
@@ -140,7 +142,7 @@ class RuleDirector:
             elif k == "sailboat" and env in ("ocean", "lake"):
                 props.append(Prop(kind="sailboat", x=-60, y=140, rotation_deg=70))
             elif k == "rock":
-                props.append(Prop(kind="rock", count=25, spread=60))
+                props.append(Prop(kind="rock", count=25, spread=60 if env != "ocean" else 35))
             elif k == "streetlamp":
                 props.append(Prop(kind="streetlamp", x=0, y=0, count=10, spread=120))
             elif k == "bonfire":
@@ -157,16 +159,16 @@ class RuleDirector:
             props.append(Prop(kind="rock", count=30, spread=200))
         elif env == "lake":
             props.append(Prop(kind="pine", count=110, spread=420))
-        elif env == "desert":
+        elif env == "desert" and "rock" not in kinds:
             props.append(Prop(kind="rock", count=12, spread=250))
-        elif env == "ocean":
+        elif env == "ocean" and "rock" not in kinds:
             props.append(Prop(kind="rock", count=18, spread=35))
 
         world = World(
             environment=env, time_of_day=tod, weather=weather,
             sun_azimuth_deg=rng.choice([15, 25, -20, 35]),
             fog={"fog": 0.7, "rain": 0.35, "snow": 0.4, "storm": 0.4}.get(weather, 0.05 if tod in ("dawn", "golden_hour") else 0.02),
-            wind=0.8 if _score(text, {"w": ["mosso", "agitato", "vento", "ventoso", "burrasc", "rough", "windy", "wind"]}) and weather != "storm"
+            wind=0.8 if _score(text, {"w": ["mosso", "agitato", "vento", "ventoso", "burrasc", "rough", "windy", "wind"]}, prefix=True) and weather != "storm"
             else {"storm": 0.95, "rain": 0.55, "snow": 0.4}.get(weather, 0.3),
         )
         subject = Prop(kind=subject_kind, rotation_deg=rng.uniform(-30, 30))
@@ -174,16 +176,25 @@ class RuleDirector:
         total = duration or _duration_hint(text) or 20.0
         total = max(6.0, min(total, 90.0))
         shots = self._shot_list(subject_kind, env, total, rng)
-        title = self._title(description)
-        return Film(title=title, logline=description.strip()[:240], mood=mood, world=world,
+        title = self._title(subject_kind, tod, weather)
+        logline = re.sub(r",?\s*\d+(?:[.,]\d+)?\s*(secondi|second[io]?|sec|minuti?)\b", "", description.strip())
+        return Film(title=title, logline=logline[:240], mood=mood, world=world,
                     subject=subject, props=props, shots=shots)
 
     @staticmethod
-    def _title(description: str) -> str:
-        words = re.findall(r"[\wÀ-ÿ']+", description)
-        stop = {"un", "uno", "una", "sotto", "tra", "fra", "per", "dal", "dalla", "nel", "nella", "sul", "sulla", "secondi", "minuti", "il", "lo", "la", "le", "i", "gli", "di", "del", "della", "a", "al", "in", "su", "con", "che", "e", "the", "a", "of", "on", "in", "and"}
-        key = [w for w in words if w.lower() not in stop][:3]
-        return " ".join(key).capitalize() if key else "Senza titolo"
+    def _title(kind: str, tod: str, weather: str) -> str:
+        subj = {
+            "lighthouse": "Il faro", "sailboat": "La vela", "cabin": "La baita", "monolith": "Il monolite",
+            "rock": "La pietra", "tree": "L'albero", "pine": "Il pino", "streetlamp": "Il lampione",
+            "car": "L'auto", "tower": "La torre", "ruins": "Le rovine", "figure": "Il viandante", "bonfire": "Il fuoco",
+        }[kind]
+        when = {
+            "storm": "nella tempesta", "rain": "sotto la pioggia", "snow": "nella neve", "fog": "nella nebbia",
+        }.get(weather) or {
+            "dawn": "all'alba", "sunset": "al tramonto", "golden_hour": "nella luce d'oro", "dusk": "all'imbrunire",
+            "night": "nella notte", "morning": "del mattino", "noon": "di mezzogiorno", "afternoon": "del pomeriggio",
+        }[tod]
+        return f"{subj} {when}"
 
     @staticmethod
     def _shot_list(kind: str, env: str, total: float, rng: random.Random) -> list[Shot]:
