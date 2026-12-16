@@ -187,6 +187,21 @@ La prima volta scarica la voce (30-60 MB) in `~/.cache/corto/voci`. Sceneggiatur
 testi sono in `SCENE` in `corto/anim2d/barca_vuota.py`; la musica in `score()` in `suono.py`.
 Il font Cormorant Garamond e' distribuito con licenza SIL OFL (`corto/anim2d/fonts/OFL.txt`).
 
+### «La barca vuota: i guerrieri» (anime, ~62 s, con il logo)
+
+```bash
+./crea_guerrieri.sh                          # film/guerrieri/la_barca_vuota_guerrieri.mp4
+./crea_guerrieri.sh --logo ~/Immagini/logo.png   # se il logo non viene trovato da solo
+./crea_guerrieri.sh --voce serena            # voce locale al posto di Isabella
+```
+
+Personaggi in stile anime (`corto/anim2d/anime.py`): contorni a china, ombre a due toni, occhi
+con riflessi, ciocche, sudore, segni di rabbia, linee cinetiche e scritte da manga (font Bangers,
+OFL). La voce Isabella (Microsoft, via edge-tts) richiede internet; se non risponde si usa Serena
+(Piper, in locale). Il logo viene cercato tra i file della cartella home: un'immagine con "logo"
+nel nome, preferendo cartelle o nomi con kung fu / Xin Dao / Lainate. Se non c'e', il finale mostra
+il nome della scuola in caratteri eleganti.
+
 ## Tempi di rendering
 
 Il path tracing è fisicamente accurato ma costoso. Su CPU a 4 core, in qualità `bozza`, servono circa 5-15 secondi

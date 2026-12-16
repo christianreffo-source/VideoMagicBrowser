@@ -1,12 +1,19 @@
-"""Voce narrante italiana con Piper (sintesi vocale neurale, gira in locale sul PC).
+"""Voce narrante italiana.
 
-La prima volta scarica il modello della voce (circa 30-60 MB) in ~/.cache/corto/voci.
+- Piper (riccardo, paola, serena): sintesi neurale che gira in locale; la prima volta scarica il
+  modello della voce (30-110 MB) in ~/.cache/corto/voci.
+- Isabella: voce neurale Microsoft (it-IT-IsabellaNeural) tramite edge-tts; serve internet.
+  Se non risponde, si passa da soli a Serena (Piper, alta qualita').
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import os
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -14,11 +21,64 @@ import numpy as np
 VOCI = {
     "riccardo": "it_IT-riccardo-x_low",   # maschile, calda (qualita' "x_low", 16 kHz)
     "paola": "it_IT-paola-medium",        # femminile, piu' nitida
+    "serena": "it_IT-serena-high",        # femminile, alta qualita'
+    "isabella": "edge:it-IT-IsabellaNeural",
 }
+RISERVA = {"isabella": "serena"}
 CACHE = Path.home() / ".cache" / "corto" / "voci"
 
 
+class EdgeVoce:
+    """Voce Microsoft via edge-tts (online)."""
+
+    def __init__(self, voice: str):
+        import edge_tts  # noqa: F401  (errore subito se il pacchetto manca)
+        self.voice = voice
+
+    def pronuncia(self, testo: str, sr: int, lentezza: float, pausa: float = 0.38) -> np.ndarray:
+        import edge_tts
+        rate = int(round((1 / lentezza - 1) * 100))
+        with tempfile.TemporaryDirectory() as d:
+            mp3 = Path(d) / "v.mp3"
+            proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
+            asyncio.run(edge_tts.Communicate(testo, self.voice, rate=f"{rate:+d}%", proxy=proxy).save(str(mp3)))
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(mp3), "-f", "f32le", "-ac", "1",
+                                  "-ar", str(sr), "-"], capture_output=True, check=True).stdout
+        return _trim(np.frombuffer(raw, np.float32).copy(), sr)
+
+
+class PiperVoce:
+    def __init__(self, voice):
+        self.voice = voice
+
+    def pronuncia(self, testo: str, sr: int, lentezza: float, pausa: float = 0.38) -> np.ndarray:
+        return pronuncia(self.voice, testo, sr, lentezza, pausa)
+
+
+def _trim(audio: np.ndarray, sr: int) -> np.ndarray:
+    if audio.size == 0:
+        return audio
+    soglia = 0.01 * np.abs(audio).max()
+    idx = np.flatnonzero(np.abs(audio) > soglia)
+    if idx.size:
+        audio = audio[max(idx[0] - int(0.02 * sr), 0): idx[-1] + int(0.08 * sr)]
+    return audio
+
+
 def carica_voce(nome: str = "paola"):
+    """Restituisce la voce pronta (Piper o Edge). None se non disponibile."""
+    codice = VOCI.get(nome, nome)
+    if codice.startswith("edge:"):
+        try:
+            return EdgeVoce(codice[5:])
+        except ImportError:
+            print("[voce] manca il pacchetto edge-tts: installa con  uv pip install edge-tts", file=sys.stderr)
+            return None
+    v = carica_piper(codice)
+    return PiperVoce(v) if v is not None else None
+
+
+def carica_piper(codice: str):
     """Restituisce la voce Piper pronta, scaricandola se manca. None se non disponibile."""
     try:
         import piper_tts
@@ -26,7 +86,6 @@ def carica_voce(nome: str = "paola"):
     except ImportError:
         print("[voce] manca il pacchetto piper-tts: installa con  uv pip install piper-tts", file=sys.stderr)
         return None
-    codice = VOCI.get(nome, nome)
     CACHE.mkdir(parents=True, exist_ok=True)
     modello = CACHE / f"{codice}.onnx"
     if not modello.exists() or not Path(f"{modello}.json").exists():
@@ -66,12 +125,7 @@ def pronuncia(voce, testo: str, sr: int, lentezza: float = 1.15, pausa: float = 
         pezzi.append(a)
     if not pezzi:
         return np.zeros(0, np.float32)
-    audio = np.concatenate(pezzi)
-    # taglia i silenzi all'inizio e alla fine
-    soglia = 0.01 * np.abs(audio).max()
-    idx = np.flatnonzero(np.abs(audio) > soglia)
-    if idx.size:
-        audio = audio[max(idx[0] - int(0.02 * sr_v), 0): idx[-1] + int(0.08 * sr_v)]
+    audio = _trim(np.concatenate(pezzi), sr_v)
     return _resample(audio, sr_v, sr).astype(np.float32)
 
 
@@ -82,6 +136,15 @@ def traccia_voce(scene, durata: float, sr: int, nome: str = "paola", lentezza: f
     Restituisce (audio, lista di intervalli parlati) oppure (None, []) se la voce non c'e'.
     """
     voce = carica_voce(nome)
+    if voce is not None:
+        try:
+            voce.pronuncia(scene[0].voce, sr, lentezza)
+        except Exception as e:
+            print(f"[voce] {nome} non risponde ({e.__class__.__name__}: {e})", file=sys.stderr)
+            voce = None
+    if voce is None and nome in RISERVA:
+        print(f"[voce] uso la voce di riserva: {RISERVA[nome]}")
+        voce = carica_voce(RISERVA[nome])
     if voce is None:
         return None, []
     out = np.zeros(int(durata * sr) + sr, np.float32)
@@ -89,10 +152,10 @@ def traccia_voce(scene, durata: float, sr: int, nome: str = "paola", lentezza: f
     for s in scene:
         spazio = s.fine - s.voce_da - 0.3
         ls = lentezza
-        audio = pronuncia(voce, s.voce, sr, ls)
+        audio = voce.pronuncia(s.voce, sr, ls)
         while len(audio) / sr > spazio and ls > 0.9:
             ls = max(0.9, ls * spazio / (len(audio) / sr) * 0.98)
-            audio = pronuncia(voce, s.voce, sr, ls, pausa=0.3)
+            audio = voce.pronuncia(s.voce, sr, ls, pausa=0.3)
         i0 = int(s.voce_da * sr)
         audio = audio[: max(len(out) - i0, 0)]
         out[i0:i0 + len(audio)] += audio

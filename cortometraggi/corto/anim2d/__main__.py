@@ -1,4 +1,9 @@
-"""python -m corto.anim2d  ->  crea «La barca vuota», short animato 2D verticale per Instagram Reels."""
+"""python -m corto.anim2d [film]  ->  short animati 2D verticali per Instagram Reels.
+
+Film disponibili:
+  barca_vuota   «La barca vuota» (pastello, 50 s)
+  guerrieri     «La barca vuota: i guerrieri» (anime, ~62 s, con il logo della scuola)
+"""
 
 from __future__ import annotations
 
@@ -9,28 +14,52 @@ import sys
 import time
 from pathlib import Path
 
-from . import barca_vuota as film
-from .suono import SR, colonna_sonora, scrivi_wav
+from .suono import SR, scrivi_wav
 from .voce import VOCI, traccia_voce
+
+FILM = {
+    "barca_vuota": dict(voce="paola", lentezza=1.25, nome="la_barca_vuota"),
+    "guerrieri": dict(voce="isabella", lentezza=1.12, nome="la_barca_vuota_guerrieri"),
+}
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m corto.anim2d", description=__doc__)
-    ap.add_argument("-o", "--uscita", default="film/barca_vuota", help="cartella di uscita")
+    ap = argparse.ArgumentParser(prog="python -m corto.anim2d", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("film", nargs="?", default="barca_vuota", choices=sorted(FILM))
+    ap.add_argument("-o", "--uscita", default=None, help="cartella di uscita (predefinita: film/<film>)")
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--anteprima", action="store_true", help="meta' risoluzione (540x960), veloce")
-    ap.add_argument("--voce", default="paola", choices=sorted(VOCI), help="voce narrante")
-    ap.add_argument("--lentezza", type=float, default=1.25, help="lentezza della voce (1 = normale)")
+    ap.add_argument("--voce", default=None, choices=sorted(VOCI), help="voce narrante")
+    ap.add_argument("--lentezza", type=float, default=None, help="lentezza della voce (1 = normale)")
+    ap.add_argument("--logo", default=None, help="file del logo (altrimenti lo cerco tra i tuoi file)")
     ap.add_argument("--senza-voce", action="store_true")
     ap.add_argument("--senza-musica", action="store_true")
     ap.add_argument("--fotogrammi", type=str, default="",
                     help="solo immagini di prova ai secondi indicati, es. 3,17,38")
     a = ap.parse_args(argv)
+    cfg = FILM[a.film]
+    voce_nome = a.voce or cfg["voce"]
+    lentezza = a.lentezza or cfg["lentezza"]
 
-    out = Path(a.uscita)
+    out = Path(a.uscita or f"film/{a.film}")
     out.mkdir(parents=True, exist_ok=True)
     w, h = (540, 960) if a.anteprima else (1080, 1920)
-    r = film.Renderer(w, h)
+
+    if a.film == "guerrieri":
+        from . import guerrieri as film
+        from .suono_guerrieri import colonna_sonora
+        logo_path = film.trova_logo(a.logo)
+        if logo_path:
+            print(f"[logo] uso {logo_path}")
+        else:
+            print("[logo] nessun logo trovato: metto il nome della scuola in caratteri eleganti "
+                  "(per usarne uno:  --logo /percorso/logo.png)")
+        r = film.Renderer(w, h, film.carica_logo(logo_path))
+    else:
+        from . import barca_vuota as film
+        from .suono import colonna_sonora
+        r = film.Renderer(w, h)
 
     if a.fotogrammi:
         from PIL import Image
@@ -45,9 +74,8 @@ def main(argv=None) -> int:
         print("manca ffmpeg: sudo apt install ffmpeg", file=sys.stderr)
         return 1
 
-    # 1) audio: voce narrante + pianoforte + acqua
-    voce, parlato = (None, []) if a.senza_voce else traccia_voce(film.SCENE, film.DURATA, SR, a.voce,
-                                                               a.lentezza)
+    # 1) audio: voce narrante + musica + ambiente
+    voce, parlato = (None, []) if a.senza_voce else traccia_voce(film.SCENE, film.DURATA, SR, voce_nome, lentezza)
     if voce is None and not a.senza_voce:
         print("[voce] proseguo senza voce narrante")
     audio = colonna_sonora(film.DURATA, voce, parlato, musica=not a.senza_musica)
@@ -56,7 +84,7 @@ def main(argv=None) -> int:
     print(f"[audio] {wav}")
 
     # 2) video: fotogrammi disegnati al volo e passati a ffmpeg
-    mp4 = out / ("la_barca_vuota_anteprima.mp4" if a.anteprima else "la_barca_vuota.mp4")
+    mp4 = out / (f"{cfg['nome']}_anteprima.mp4" if a.anteprima else f"{cfg['nome']}.mp4")
     cmd = ["ffmpeg", "-y", "-loglevel", "error",
            "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{w}x{h}", "-r", str(a.fps), "-i", "-",
            "-i", str(wav),
