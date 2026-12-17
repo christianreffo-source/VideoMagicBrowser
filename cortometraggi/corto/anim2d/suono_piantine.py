@@ -1,7 +1,7 @@
 """Colonna sonora di «Le piantine tirate troppo»: piano dolce, archi leggeri, koto, vento, uccellini, grilli.
 
 Tutto sintetizzato: niente campioni, niente diritti. La musica si incrina quando il bambino trova le
-piantine piegate (scena 6) e torna dolce con la vicina (scena 7).
+piantine piegate (scena 6) e torna dolce con la nonna (scena 7).
 """
 
 from __future__ import annotations

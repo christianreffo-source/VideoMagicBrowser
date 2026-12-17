@@ -229,7 +229,7 @@ Logo: nel finale c'e' il logo originale della scuola (design «XIN DAO» su Canv
 ```
 
 Fiaba per bambini e famiglie: il contadino Song tira le piantine di riso per farle crescere prima,
-e la vicina gli insegna ad aspettare. Stesso sistema dei guerrieri IA: 12 illustrazioni in
+e la nonna gli insegna ad aspettare. Stesso sistema dei guerrieri IA: 12 illustrazioni in
 `corto/anim2d/immagini/piantine/` animate da `corto/anim2d/piantine.py` (rugiada che scivola,
 vento nell'erba, lucciole e stelle, luce della lanterna, piantine che si piegano, time-lapse del
 riso che cresce), voce narrante Isabella, musica di pianoforte, archi e koto con vento e grilli

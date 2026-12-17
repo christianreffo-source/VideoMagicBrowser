@@ -44,7 +44,7 @@ SCENE = [
     Scena(4, 22.0, 30.0, "Lavorò fino a notte. E quando finì, era stanco ma felice.", 22.6),
     Scena(5, 30.0, 37.0, "«Ho aiutato le piantine a crescere!» disse tutto orgoglioso.", 30.5),
     Scena(6, 37.0, 45.0, "Ma la mattina dopo, il bambino corse al campo. E trovò le piantine tutte piegate.", 37.4),
-    Scena(7, 45.0, 52.0, "«Le piante crescono da sole» disse la vicina. «Se le tiri, le spezzi.»", 45.4),
+    Scena(7, 45.0, 52.0, "«Le piante crescono da sole» disse la nonna. «Se le tiri, le spezzi.»", 45.4),
     Scena(8, 52.0, 56.5, "E da quel giorno, Song imparò ad aspettare.", 52.3),
 ]
 
