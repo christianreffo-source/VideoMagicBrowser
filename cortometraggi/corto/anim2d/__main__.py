@@ -3,6 +3,7 @@
 Film disponibili:
   barca_vuota   «La barca vuota» (pastello, 50 s)
   guerrieri     «La barca vuota: i guerrieri» (anime, ~62 s, con il logo della scuola)
+  guerrieri_ia  la stessa storia animata sulle illustrazioni anime generate con l'IA
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from .voce import VOCI, traccia_voce
 FILM = {
     "barca_vuota": dict(voce="paola", lentezza=1.25, nome="la_barca_vuota"),
     "guerrieri": dict(voce="isabella", lentezza=1.12, nome="la_barca_vuota_guerrieri"),
+    "guerrieri_ia": dict(voce="isabella", lentezza=1.12, nome="la_barca_vuota_guerrieri_ia"),
 }
 
 
@@ -46,8 +48,11 @@ def main(argv=None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     w, h = (540, 960) if a.anteprima else (1080, 1920)
 
-    if a.film == "guerrieri":
-        from . import guerrieri as film
+    if a.film in ("guerrieri", "guerrieri_ia"):
+        if a.film == "guerrieri":
+            from . import guerrieri as film
+        else:
+            from . import guerrieri_ia as film
         from .suono_guerrieri import colonna_sonora
         logo_path = film.trova_logo(a.logo)
         if logo_path:

@@ -202,6 +202,20 @@ OFL). La voce Isabella (Microsoft, via edge-tts) richiede internet; se non rispo
 nel nome, preferendo cartelle o nomi con kung fu / Xin Dao / Lainate. Se non c'e', il finale mostra
 il nome della scuola in caratteri eleganti.
 
+### «La barca vuota: i guerrieri» con illustrazioni IA
+
+```bash
+./crea_guerrieri_ia.sh                       # film/guerrieri_ia/la_barca_vuota_guerrieri_ia.mp4
+./crea_guerrieri_ia.sh --logo ~/Immagini/logo.png
+```
+
+Stessa storia, voce, musica e testi, ma le inquadrature sono 12 illustrazioni anime generate con
+l'IA (Canva) e salvate in `corto/anim2d/immagini/guerrieri/` (JPG 1080x1920). Il modulo
+`corto/anim2d/guerrieri_ia.py` le anima: movimenti di camera, nebbia che scorre, raggi di luce,
+pulviscolo, scosse, linee cinetiche, schegge e spruzzi allo schianto, fotogramma d'impatto in
+negativo e le voci scure che svaniscono. Per cambiare un'inquadratura basta sostituire il file
+JPG con lo stesso nome e regolare il movimento in `shots()`.
+
 ## Tempi di rendering
 
 Il path tracing è fisicamente accurato ma costoso. Su CPU a 4 core, in qualità `bozza`, servono circa 5-15 secondi
