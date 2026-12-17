@@ -40,7 +40,7 @@ class Scena:
 SCENE = [
     Scena(1, 0.0, 7.0, "Il contadino Song aveva piantato il suo campo di riso. Ma le piantine erano ancora piccole.", 0.8),
     Scena(2, 7.0, 14.0, "Ogni giorno le guardava. E ogni giorno gli sembravano sempre uguali.", 7.4),
-    Scena(3, 14.0, 22.0, "Così, una sera, ebbe un'idea: le avrebbe aiutate lui.", 14.6),
+    Scena(3, 14.0, 22.0, "Così, una sera, ebbe un'idea: le tirò su un pochino, una per una, per farle sembrare più alte.", 14.6),
     Scena(4, 22.0, 30.0, "Lavorò fino a notte. E quando finì, era stanco ma felice.", 22.6),
     Scena(5, 30.0, 37.0, "«Ho aiutato le piantine a crescere!» disse tutto orgoglioso.", 30.5),
     Scena(6, 37.0, 45.0, "Ma la mattina dopo, il bambino corse al campo. E trovò le piantine tutte piegate.", 37.4),
