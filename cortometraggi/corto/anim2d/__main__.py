@@ -23,7 +23,7 @@ FILM = {
     "barca_vuota": dict(voce="paola", lentezza=1.25, nome="la_barca_vuota"),
     "guerrieri": dict(voce="isabella", lentezza=1.12, nome="la_barca_vuota_guerrieri"),
     "guerrieri_ia": dict(voce="isabella", lentezza=1.12, nome="la_barca_vuota_guerrieri_ia"),
-    "piantine": dict(voce="isabella", lentezza=1.15, nome="le_piantine_tirate_troppo"),
+    "piantine": dict(voce="isabella", lentezza=1.04, nome="le_piantine_tirate_troppo"),
 }
 
 

@@ -35,17 +35,22 @@ class Scena:
     fine: float
     voce: str
     voce_da: float
+    parlato: str = ""        # cosa dice la voce, se diverso dal sottotitolo (piu' espressivo)
+    tono: str = ""           # altezza della voce per la scena, es. "+8Hz"
+    lentezza: float = 0.0    # 0 = quella del film
 
 
-SCENE = [
-    Scena(1, 0.0, 7.0, "Il contadino Song aveva piantato il suo campo di riso. Ma le piantine erano ancora piccole.", 0.8),
-    Scena(2, 7.0, 14.0, "Ogni giorno le guardava. E ogni giorno gli sembravano sempre uguali.", 7.4),
-    Scena(3, 14.0, 22.0, "Così, una sera, ebbe un'idea: le tirò su un pochino, una per una, per farle sembrare più alte.", 14.6),
-    Scena(4, 22.0, 30.0, "Lavorò fino a notte. E quando finì, era stanco ma felice.", 22.6),
-    Scena(5, 30.0, 37.0, "«Ho aiutato le piantine a crescere!» disse tutto orgoglioso.", 30.5),
-    Scena(6, 37.0, 45.0, "Ma la mattina dopo, il bambino corse al campo. E trovò le piantine tutte piegate.", 37.4),
-    Scena(7, 45.0, 52.0, "«Le piante crescono da sole» disse la nonna. «Se le tiri, le spezzi.»", 45.4),
-    Scena(8, 52.0, 56.5, "E da quel giorno, Song imparò ad aspettare.", 52.3),
+SCENE = [   # le virgolette «» compaiono nei sottotitoli, la voce non le legge
+    Scena(1, 0.0, 7.0, "Il contadino Song aveva piantato il suo riso. Ma le piantine... erano ancora piccole!", 0.8, tono="+6Hz"),
+    Scena(2, 7.0, 14.0, "Ogni giorno le guardava. E ogni giorno... gli sembravano sempre uguali!", 7.4, tono="+4Hz"),
+    Scena(3, 14.0, 22.0, "Così, una sera, ebbe un'idea! Le tirò su un pochino, una per una, "
+          "per farle sembrare più alte.", 14.6, tono="+10Hz"),
+    Scena(4, 22.0, 30.0, "Lavorò fino a notte fonda. E quando finì, era stanco... ma felice!", 22.6, tono="+5Hz"),
+    Scena(5, 30.0, 37.0, "«Ho aiutato le piantine a crescere!» disse, tutto orgoglioso.", 30.5, tono="+14Hz"),
+    Scena(6, 37.0, 45.0, "Ma la mattina dopo, il bambino corse al campo... e trovò le piantine tutte piegate!", 37.4,
+          tono="+2Hz"),
+    Scena(7, 45.0, 52.0, "«Le piante crescono da sole», disse la nonna. «Se le tiri le spezzi.»", 45.4, tono="-6Hz"),
+    Scena(8, 52.0, 56.5, "E da quel giorno, Song imparò ad aspettare.", 52.3, lentezza=1.12),
 ]
 
 TESTI = [

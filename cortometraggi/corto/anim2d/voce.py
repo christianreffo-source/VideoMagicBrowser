@@ -35,13 +35,16 @@ class EdgeVoce:
         import edge_tts  # noqa: F401  (errore subito se il pacchetto manca)
         self.voice = voice
 
-    def pronuncia(self, testo: str, sr: int, lentezza: float, pausa: float = 0.38) -> np.ndarray:
+    def pronuncia(self, testo: str, sr: int, lentezza: float, pausa: float = 0.38, tono: str = "") -> np.ndarray:
         import edge_tts
         rate = int(round((1 / lentezza - 1) * 100))
+        # le virgolette non si leggono (con «...» la voce puo' leggere la punteggiatura)
+        testo = testo.replace("«", "").replace("»", "").replace("“", "").replace("”", "")
+        pitch = tono or "+0Hz"
         with tempfile.TemporaryDirectory() as d:
             mp3 = Path(d) / "v.mp3"
             proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
-            asyncio.run(edge_tts.Communicate(testo, self.voice, rate=f"{rate:+d}%", proxy=proxy).save(str(mp3)))
+            asyncio.run(edge_tts.Communicate(testo, self.voice, rate=f"{rate:+d}%", pitch=pitch, proxy=proxy).save(str(mp3)))
             raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(mp3), "-f", "f32le", "-ac", "1",
                                   "-ar", str(sr), "-"], capture_output=True, check=True).stdout
         return _trim(np.frombuffer(raw, np.float32).copy(), sr)
@@ -51,8 +54,8 @@ class PiperVoce:
     def __init__(self, voice):
         self.voice = voice
 
-    def pronuncia(self, testo: str, sr: int, lentezza: float, pausa: float = 0.38) -> np.ndarray:
-        return pronuncia(self.voice, testo, sr, lentezza, pausa)
+    def pronuncia(self, testo: str, sr: int, lentezza: float, pausa: float = 0.38, tono: str = "") -> np.ndarray:
+        return pronuncia(self.voice, testo.replace("«", "").replace("»", ""), sr, lentezza, pausa)
 
 
 def _trim(audio: np.ndarray, sr: int) -> np.ndarray:
@@ -151,11 +154,15 @@ def traccia_voce(scene, durata: float, sr: int, nome: str = "paola", lentezza: f
     parlato = []
     for s in scene:
         spazio = s.fine - s.voce_da - 0.3
-        ls = lentezza
-        audio = voce.pronuncia(s.voce, sr, ls)
+        # una scena puo' avere un testo da dire diverso da quello scritto nei sottotitoli,
+        # una lentezza e un tono (altezza della voce, es. "+8Hz") tutti suoi
+        testo = getattr(s, "parlato", "") or s.voce
+        ls = getattr(s, "lentezza", 0.0) or lentezza
+        tono = getattr(s, "tono", "")
+        audio = voce.pronuncia(testo, sr, ls, tono=tono)
         while len(audio) / sr > spazio and ls > 0.9:
             ls = max(0.9, ls * spazio / (len(audio) / sr) * 0.98)
-            audio = voce.pronuncia(s.voce, sr, ls, pausa=0.3)
+            audio = voce.pronuncia(testo, sr, ls, pausa=0.3, tono=tono)
         i0 = int(s.voce_da * sr)
         audio = audio[: max(len(out) - i0, 0)]
         out[i0:i0 + len(audio)] += audio
