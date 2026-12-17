@@ -216,6 +216,12 @@ pulviscolo, scosse, linee cinetiche, schegge e spruzzi allo schianto, fotogramma
 negativo e le voci scure che svaniscono. Per cambiare un'inquadratura basta sostituire il file
 JPG con lo stesso nome e regolare il movimento in `shots()`.
 
+Sottotitoli: la voce narrante e' sottotitolata in basso (sopra la zona coperta dall'interfaccia di
+Instagram), divisa in battute brevi e sincronizzata con il parlato reale; accanto al video viene
+salvato anche il file `.srt`. Per toglierli: `--senza-sottotitoli`.
+Logo: nel finale c'e' il logo originale della scuola (design «XIN DAO» su Canva), salvato in
+`corto/anim2d/immagini/logo_xin_dao.png`. Per usarne un altro: `--logo /percorso/logo.png`.
+
 ## Tempi di rendering
 
 Il path tracing è fisicamente accurato ma costoso. Su CPU a 4 core, in qualità `bozza`, servono circa 5-15 secondi

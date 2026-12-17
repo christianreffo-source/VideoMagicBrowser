@@ -37,6 +37,7 @@ def main(argv=None) -> int:
     ap.add_argument("--logo", default=None, help="file del logo (altrimenti lo cerco tra i tuoi file)")
     ap.add_argument("--senza-voce", action="store_true")
     ap.add_argument("--senza-musica", action="store_true")
+    ap.add_argument("--senza-sottotitoli", action="store_true")
     ap.add_argument("--fotogrammi", type=str, default="",
                     help="solo immagini di prova ai secondi indicati, es. 3,17,38")
     a = ap.parse_args(argv)
@@ -66,6 +67,11 @@ def main(argv=None) -> int:
         from .suono import colonna_sonora
         r = film.Renderer(w, h)
 
+    voce = parlato = None
+    if a.fotogrammi and hasattr(r, "sottotitoli") and not a.senza_sottotitoli:
+        # anteprima veloce: tempi stimati dalle scene, senza sintetizzare la voce
+        from .sottotitoli import crea
+        r.sottotitoli = crea(film.SCENE, [(s.voce_da, s.fine - 0.4) for s in film.SCENE])
     if a.fotogrammi:
         from PIL import Image
         for s in a.fotogrammi.split(","):
@@ -83,6 +89,12 @@ def main(argv=None) -> int:
     voce, parlato = (None, []) if a.senza_voce else traccia_voce(film.SCENE, film.DURATA, SR, voce_nome, lentezza)
     if voce is None and not a.senza_voce:
         print("[voce] proseguo senza voce narrante")
+    if parlato and hasattr(r, "sottotitoli") and not a.senza_sottotitoli:
+        from .sottotitoli import crea, scrivi_srt
+        r.sottotitoli = crea(film.SCENE, parlato)
+        srt = out / f"{cfg['nome']}.srt"
+        scrivi_srt(r.sottotitoli, srt)
+        print(f"[sottotitoli] {len(r.sottotitoli)} battute  ({srt})")
     audio = colonna_sonora(film.DURATA, voce, parlato, musica=not a.senza_musica)
     wav = out / "colonna_sonora.wav"
     scrivi_wav(audio, wav)

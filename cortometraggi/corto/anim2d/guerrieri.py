@@ -744,15 +744,20 @@ def shot_logo(c, t, logo: Logo):
     c.drawRect(skia.Rect.MakeWH(W, H), linear((0, 0), (0, H), ["#2C2546", "#6B4A6E", "#E8A57E"], [0, 0.6, 1]))
     c.drawCircle(540, 820, 760, radial((540, 820), 760, ["#FFE7C2", "#FFE7C2"], [0.45, 0.0]))
     a = ramp(t, 58.2, 59.0)
-    sz = 640 * (0.94 + 0.06 * ramp(t, 58.2, 61.5))
+    sz = 700 * (0.94 + 0.06 * ramp(t, 58.2, 61.5))
     if logo.image is not None:
         iw, ih = logo.image.width(), logo.image.height()
         sc = sz / max(iw, ih)
         dw, dh = iw * sc, ih * sc
         r = skia.Rect.MakeXYWH(540 - dw / 2, 820 - dh / 2, dw, dh)
-        c.drawRRect(skia.RRect.MakeRectXY(r.makeOutset(10, 10), 24, 24), fill("#000000", 0.25 * a, blur=30))
+        rr = skia.RRect.MakeRectXY(r, 44, 44)
+        c.drawRRect(skia.RRect.MakeRectXY(r.makeOutset(6, 10), 48, 48), fill("#1A1028", 0.45 * a, blur=34))
+        c.save()
+        c.clipRRect(rr, skia.ClipOp.kIntersect, True)
+        c.drawRect(r, fill("#FFFFFF", a))
         c.drawImageRect(logo.image, r, skia.SamplingOptions(skia.FilterMode.kLinear, skia.MipmapMode.kLinear),
                         skia.Paint(Alpha=int(255 * a)))
+        c.restore()
     elif logo.svg is not None:
         c.save()
         c.translate(540 - sz / 2, 820 - sz / 2)
@@ -770,6 +775,7 @@ def shot_logo(c, t, logo: Logo):
 # ------------------------------------------------------------------ logo: ricerca tra i file del PC
 
 LOGO_EXT = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
+LOGO_SCUOLA = Path(__file__).parent / "immagini" / "logo_xin_dao.png"   # dal design «XIN DAO» su Canva
 
 
 def trova_logo(esplicito: str | None = None) -> Path | None:
@@ -778,6 +784,8 @@ def trova_logo(esplicito: str | None = None) -> Path | None:
     if esplicito:
         p = Path(esplicito).expanduser()
         return p if p.exists() else None
+    if LOGO_SCUOLA.exists():
+        return LOGO_SCUOLA
     home = Path.home()
     best, best_score = None, -1.0
     skip = {"node_modules", ".venv", "venv", "snap", ".cache", ".local", "site-packages", "__pycache__"}
@@ -855,6 +863,7 @@ class Renderer:
         self.width, self.height = width, height
         self.scale = width / W
         self.shots = shots(logo or Logo())
+        self.sottotitoli = []          # battute della voce narrante (sottotitoli.crea)
         self._grain = grain_image(width + 64, height + 64, seed=5)
         self._main = skia.Surface(width, height)
         self._aux = skia.Surface(width, height)
@@ -929,3 +938,6 @@ class Renderer:
             elif stile == "chiusura":
                 a = ramp(t, a0, a0 + 0.8)
                 draw_text(c, txt, W / 2, 1360, 92, a, ITALIC_FONT, max_width=940)
+        if self.sottotitoli:
+            from .sottotitoli import disegna
+            disegna(c, t, self.sottotitoli, W)
