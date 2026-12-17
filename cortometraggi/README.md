@@ -222,6 +222,21 @@ salvato anche il file `.srt`. Per toglierli: `--senza-sottotitoli`.
 Logo: nel finale c'e' il logo originale della scuola (design «XIN DAO» su Canva), salvato in
 `corto/anim2d/immagini/logo_xin_dao.png`. Per usarne un altro: `--logo /percorso/logo.png`.
 
+### «Le piantine tirate troppo» (anime pastello, 60 s, sottotitoli e logo)
+
+```bash
+./crea_piantine.sh                           # film/piantine/le_piantine_tirate_troppo.mp4 (+ .srt)
+```
+
+Fiaba per bambini e famiglie: il contadino Song tira le piantine di riso per farle crescere prima,
+e la vicina gli insegna ad aspettare. Stesso sistema dei guerrieri IA: 12 illustrazioni in
+`corto/anim2d/immagini/piantine/` animate da `corto/anim2d/piantine.py` (rugiada che scivola,
+vento nell'erba, lucciole e stelle, luce della lanterna, piantine che si piegano, time-lapse del
+riso che cresce), voce narrante Isabella, musica di pianoforte, archi e koto con vento e grilli
+(`suono_piantine.py`), testi sullo schermo, sottotitoli e logo XIN DAO nel finale.
+La prima illustrazione e' di Canva; le altre sono state generate in locale con SDXL-Turbo
+(3 varianti per scena, scelta la migliore, ingrandite a 1080x1920).
+
 ## Tempi di rendering
 
 Il path tracing è fisicamente accurato ma costoso. Su CPU a 4 core, in qualità `bozza`, servono circa 5-15 secondi
