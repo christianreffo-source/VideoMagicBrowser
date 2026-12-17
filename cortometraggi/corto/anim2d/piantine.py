@@ -214,7 +214,7 @@ def shots(logo: Logo):
         QuadroP(10.8, 14.4, "02b_song", Moto(1.04, 1.18, (540, 900), (540, 820))),
         QuadroP(14.0, 22.4, "03_tramonto", Moto(1.2, 1.02, (540, 1000), (540, 940)), "dissolvenza",
                 sopra=fx_tramonto),
-        QuadroP(22.0, 30.4, "04_luna", Moto(1.0, 1.16, (540, 900), (540, 1000)), "dissolvenza", sopra=fx_luna),
+        QuadroP(22.0, 30.4, "04_luna", Moto(1.0, 1.1, (540, 900), (600, 860)), "dissolvenza", sopra=fx_luna),
         QuadroP(30.0, 37.4, "05_casa", Moto(1.12, 1.0, (540, 900), (540, 960)), "dissolvenza", sopra=fx_casa),
         QuadroP(37.0, 40.6, "06a_corsa", Moto(1.08, 1.3, (540, 1000), (540, 900), scossa=5.0), "dissolvenza_rapida",
                 sopra=fx_corsa),
