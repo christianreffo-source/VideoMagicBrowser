@@ -237,6 +237,26 @@ riso che cresce), voce narrante Isabella, musica di pianoforte, archi e koto con
 La prima illustrazione e' di Canva; le altre sono state generate in locale con SDXL-Turbo
 (3 varianti per scena, scelta la migliore, ingrandite a 1080x1920).
 
+### «La tigre del passo Jingyang» (anime drammatico, ~3 min, voce Paola)
+
+```bash
+./crea_tigre.sh                              # film/tigre/la_tigre_del_passo_jingyang.mp4 (+ .srt)
+```
+
+Un giovane allievo che studia il Wu Bu Quan (i «cinque passi») affronta la tigre che terrorizza il
+villaggio e scopre che la tigre e' la sua paura. Sei sequenze (il dubbio, la tigre, l'allenamento,
+il passo, la sfida, il ritorno) su 28 illustrazioni in `corto/anim2d/immagini/tigre/`, animate da
+`corto/anim2d/tigre.py`. La tigre non e' mai un animale vero: e' sovrapposta alla nebbia in modo
+«schiarisci» (classe `Spettro`), cosi' le sue parti scure spariscono e resta un'ombra d'ambra
+trasparente; si fa piu' nitida quando l'allievo ha paura e svanisce quando dice «Ho paura. Ma resto.»
+Effetti: battito del cuore che stringe lo schermo, occhi d'ambra nella nebbia, slow motion con bande
+nere, flashback seppia, particelle di luce nel finale.
+Voce: Paola per tutti i personaggi, piu' espressiva (`enfasi`), il maestro e il vecchio con la voce
+abbassata di qualche semitono (`tono="-2st"`), la voce interiore con un'eco leggera.
+Musica (`suono_tigre.py`): guzheng, archi, flauto, taiko nell'allenamento, vento sul passo; la tigre
+non ruggisce mai, si sente solo un respiro grave.
+La prima illustrazione e' di Canva, le altre sono state generate in locale con SDXL-Turbo.
+
 ## Tempi di rendering
 
 Il path tracing è fisicamente accurato ma costoso. Su CPU a 4 core, in qualità `bozza`, servono circa 5-15 secondi

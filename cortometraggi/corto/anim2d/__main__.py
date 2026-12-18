@@ -5,6 +5,7 @@ Film disponibili:
   guerrieri     «La barca vuota: i guerrieri» (anime, ~62 s, con il logo della scuola)
   guerrieri_ia  la stessa storia animata sulle illustrazioni anime generate con l'IA
   piantine      «Le piantine tirate troppo» (favola anime sulla pazienza, ~60 s)
+  tigre         «La tigre del passo Jingyang» (anime drammatico sulla paura, ~3 min)
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ FILM = {
     "guerrieri": dict(voce="isabella", lentezza=1.12, nome="la_barca_vuota_guerrieri"),
     "guerrieri_ia": dict(voce="isabella", lentezza=1.12, nome="la_barca_vuota_guerrieri_ia"),
     "piantine": dict(voce="isabella", lentezza=1.04, nome="le_piantine_tirate_troppo"),
+    "tigre": dict(voce="paola", lentezza=1.18, enfasi=0.6, nome="la_tigre_del_passo_jingyang"),
 }
 
 
@@ -51,15 +53,19 @@ def main(argv=None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     w, h = (540, 960) if a.anteprima else (1080, 1920)
 
-    if a.film in ("guerrieri", "guerrieri_ia", "piantine"):
+    if a.film in ("guerrieri", "guerrieri_ia", "piantine", "tigre"):
         if a.film == "guerrieri":
             from . import guerrieri as film
         elif a.film == "guerrieri_ia":
             from . import guerrieri_ia as film
+        elif a.film == "tigre":
+            from . import tigre as film
         else:
             from . import piantine as film
         if a.film == "piantine":
             from .suono_piantine import colonna_sonora
+        elif a.film == "tigre":
+            from .suono_tigre import colonna_sonora
         else:
             from .suono_guerrieri import colonna_sonora
         logo_path = film.trova_logo(a.logo)
@@ -93,7 +99,8 @@ def main(argv=None) -> int:
         return 1
 
     # 1) audio: voce narrante + musica + ambiente
-    voce, parlato = (None, []) if a.senza_voce else traccia_voce(film.SCENE, film.DURATA, SR, voce_nome, lentezza)
+    voce, parlato = (None, []) if a.senza_voce else traccia_voce(film.SCENE, film.DURATA, SR, voce_nome, lentezza,
+                                                                    cfg.get("enfasi", 0.0))
     if voce is None and not a.senza_voce:
         print("[voce] proseguo senza voce narrante")
     if parlato and hasattr(r, "sottotitoli") and not a.senza_sottotitoli:

@@ -54,8 +54,43 @@ class PiperVoce:
     def __init__(self, voice):
         self.voice = voice
 
+    enfasi = 0.0      # 0 = calma, 1 = molto espressiva (piu' variazione di intonazione e ritmo)
+
     def pronuncia(self, testo: str, sr: int, lentezza: float, pausa: float = 0.38, tono: str = "") -> np.ndarray:
-        return pronuncia(self.voice, testo.replace("«", "").replace("»", ""), sr, lentezza, pausa)
+        audio = pronuncia(self.voice, testo.replace("«", "").replace("»", ""), sr, lentezza, pausa, self.enfasi)
+        if tono.endswith("st") and float(tono[:-2]) != 0:
+            audio = sposta_tono(audio, sr, float(tono[:-2]))
+        return audio
+
+
+def sposta_tono(audio: np.ndarray, sr: int, semitoni: float) -> np.ndarray:
+    """Alza/abbassa la voce di qualche semitono senza cambiarne la durata (ffmpeg rubberband)."""
+    r = 2 ** (semitoni / 12)
+    p = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-",
+                        "-af", f"rubberband=pitch={r:.5f}:formant=preserved", "-f", "f32le", "-"],
+                       input=audio.astype(np.float32).tobytes(), capture_output=True)
+    if p.returncode != 0 or not p.stdout:
+        return audio
+    return np.frombuffer(p.stdout, np.float32).copy()
+
+
+def effetto_voce(audio: np.ndarray, sr: int, effetto: str) -> np.ndarray:
+    """interiore: piu' piano, lontana, con eco · sussurro: piu' piano e soffiata."""
+    if not effetto:
+        return audio
+    x = audio.astype(np.float64)
+    if effetto == "interiore":
+        coda = np.zeros(len(x) + int(0.9 * sr))
+        coda[: len(x)] += x
+        for d, g in ((0.16, 0.22), (0.32, 0.12), (0.5, 0.06)):
+            i = int(d * sr)
+            coda[i: i + len(x)] += x * g
+        return (coda * 0.8).astype(np.float32)
+    if effetto == "sussurro":
+        rng = np.random.default_rng(1)
+        env = np.convolve(np.abs(x), np.ones(400) / 400, mode="same")
+        return (x * 0.7 + rng.standard_normal(len(x)) * env * 0.16).astype(np.float32)
+    return audio
 
 
 def _trim(audio: np.ndarray, sr: int) -> np.ndarray:
@@ -115,10 +150,12 @@ def _resample(x: np.ndarray, sr_in: int, sr_out: int) -> np.ndarray:
     return np.fft.irfft(out, n_out) * (n_out / len(x))
 
 
-def pronuncia(voce, testo: str, sr: int, lentezza: float = 1.15, pausa: float = 0.38) -> np.ndarray:
+def pronuncia(voce, testo: str, sr: int, lentezza: float = 1.15, pausa: float = 0.38,
+              enfasi: float = 0.0) -> np.ndarray:
     """Sintetizza una battuta; tra una frase e l'altra lascia una pausa calma."""
     import piper_tts
-    cfg = piper_tts.SynthesisConfig(length_scale=lentezza, noise_scale=0.6, noise_w_scale=0.7)
+    cfg = piper_tts.SynthesisConfig(length_scale=lentezza, noise_scale=0.6 + 0.35 * enfasi,
+                                    noise_w_scale=0.7 + 0.45 * enfasi)
     pezzi = []
     sr_v = voce.config.sample_rate
     for chunk in voce.synthesize(testo, syn_config=cfg):
@@ -132,7 +169,7 @@ def pronuncia(voce, testo: str, sr: int, lentezza: float = 1.15, pausa: float = 
     return _resample(audio, sr_v, sr).astype(np.float32)
 
 
-def traccia_voce(scene, durata: float, sr: int, nome: str = "paola", lentezza: float = 1.25):
+def traccia_voce(scene, durata: float, sr: int, nome: str = "paola", lentezza: float = 1.25, enfasi: float = 0.0):
     """Costruisce la traccia della voce narrante sincronizzata ai tempi delle scene.
 
     Se una battuta non entra nella sua scena, viene detta un poco piu' svelta (mai sotto 0.9).
@@ -150,6 +187,8 @@ def traccia_voce(scene, durata: float, sr: int, nome: str = "paola", lentezza: f
         voce = carica_voce(RISERVA[nome])
     if voce is None:
         return None, []
+    if hasattr(voce, "enfasi"):
+        voce.enfasi = enfasi
     out = np.zeros(int(durata * sr) + sr, np.float32)
     parlato = []
     for s in scene:
@@ -163,6 +202,8 @@ def traccia_voce(scene, durata: float, sr: int, nome: str = "paola", lentezza: f
         while len(audio) / sr > spazio and ls > 0.9:
             ls = max(0.9, ls * spazio / (len(audio) / sr) * 0.98)
             audio = voce.pronuncia(testo, sr, ls, pausa=0.3, tono=tono)
+        audio = effetto_voce(audio, sr, getattr(s, "effetto", ""))
+        audio = audio * getattr(s, "volume", 1.0)
         i0 = int(s.voce_da * sr)
         audio = audio[: max(len(out) - i0, 0)]
         out[i0:i0 + len(audio)] += audio
