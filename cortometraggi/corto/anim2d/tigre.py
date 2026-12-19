@@ -136,10 +136,13 @@ def _spirito() -> skia.ColorFilter:
 class Spettro(QuadroT):
     """La tigre come presenza di nebbia: lo sfondo nebbioso, e sopra la tigre fusa in modo 'schiarisci'
     (le parti scure spariscono, resta un bagliore d'ambra). alfa(t) e' quanto si vede: segue la paura;
-    solido(t) quanto prende corpo (0 = solo spirito)."""
+    solido(t) quanto prende corpo (0 = solo spirito). fino_a (frazione dell'altezza) sfuma la tigre
+    verso il basso, per non velare chi le sta davanti; desat e' il filtro dello sfondo."""
     sfondo: str = "16_occhi_tigre"
     alfa: object = None
     solido: object = None
+    fino_a: float = 0.0
+    desat: tuple = (0.35, 0.25)
 
     def draw(self, c, t):
         m = self.moto
@@ -155,7 +158,7 @@ class Spettro(QuadroT):
         c.scale(z, z)
         c.translate(-cx, -cy)
         c.drawImageRect(immagine(self.sfondo), skia.Rect.MakeWH(W, H), ia.SAMPLING,
-                        skia.Paint(ColorFilter=desatura(0.35, 0.25)))
+                        skia.Paint(ColorFilter=desatura(*self.desat)))
         a = clamp(self.alfa(t) if self.alfa else 1.0)
         sol = clamp(self.solido(t) if self.solido else 0.0)
         c.save()
@@ -163,11 +166,20 @@ class Spettro(QuadroT):
         c.scale(resp, resp)
         c.translate(-W / 2, -H * 0.6)
         tig = immagine(self.nome)
+        if self.fino_a:
+            c.saveLayer(None, None)
         if sol > 0:
             c.drawImageRect(tig, skia.Rect.MakeWH(W, H), ia.SAMPLING,
                             skia.Paint(Alpha=int(255 * a * sol), ColorFilter=desatura(0.55, 0.1)))
         c.drawImageRect(tig, skia.Rect.MakeWH(W, H), ia.SAMPLING,
                         skia.Paint(Alpha=int(255 * a), BlendMode=skia.BlendMode.kScreen, ColorFilter=_spirito()))
+        if self.fino_a:
+            # maschera: la tigre resta in alto e svanisce prima della figura del ragazzo
+            sfuma = skia.GradientShader.MakeLinear(
+                [skia.Point(0, H * self.fino_a * 0.55), skia.Point(0, H * self.fino_a)],
+                [skia.ColorBLACK, skia.ColorTRANSPARENT])
+            c.drawRect(skia.Rect.MakeWH(W, H), skia.Paint(Shader=sfuma, BlendMode=skia.BlendMode.kDstIn))
+            c.restore()
         c.restore()
         if self.sopra_img:
             self.sopra_img(c, t)
@@ -452,10 +464,6 @@ def _caldo(t):
     return None
 
 
-def _visione(t):
-    return desatura(0.55, 0.05)
-
-
 def _resta(t):
     return desatura(0.15 + 0.6 * ramp(t, 152.6, 156.4))
 
@@ -498,8 +506,9 @@ def shots(logo: Logo):
                 sopra=fx_tigre, sfondo="16_occhi_tigre", alfa=lambda t: 0.2 + 0.7 * ramp(t, 106.0, 111.5),
                 solido=lambda t: 0.4 * ramp(t, 108.0, 112.5)),
         Q(113.4, 119.4, "18_paura", Moto(1.08, 1.3, (540, 860), (540, 840)), "dissolvenza_rapida", sopra=fx_paura),
-        Q(119.2, 122.6, "27_ombra", Moto(1.0, 1.15, (540, 960), (540, 900)), "dissolvenza", filtro=_visione,
-          sopra=fx_ombra),
+        # la paura alle sue spalle: il ragazzo solo sul passo, e sopra la tigre di nebbia appena accennata
+        Spettro(119.2, 122.6, "17b_tigre_fumo", Moto(1.0, 1.15, (540, 960), (540, 900)), "dissolvenza",
+                sopra=fx_ombra, sfondo="27_ombra", alfa=lambda t: 0.3 + 0.35 * ramp(t, 119.4, 121.8), fino_a=0.62),
         Q(122.4, 126.2, "03_maestro", Moto(1.1, 1.2, (540, 900), (540, 900)), "lampo", filtro=seppia,
           sopra=fx_flashback),
         Q(126.0, 129.2, "18_paura", Moto(1.3, 1.36, (540, 840), (540, 840)), "dissolvenza", sopra=fx_buio),
@@ -514,8 +523,8 @@ def shots(logo: Logo):
         Q(145.0, 156.4, "22_resta", Moto(1.0, 1.18, (540, 1000), (540, 920)), "dissolvenza", filtro=_resta,
           sopra=fx_resta),
         # la tigre svanisce nella nebbia: resta solo il passo, illuminato dall'alba
-        Spettro(156.0, 162.4, "23_dissolve", Moto(1.15, 1.0, (540, 960), (540, 900)), "dissolvenza",
-                sopra=fx_dissolve, sfondo="15_passo", alfa=lambda t: 1 - ramp(t, 156.6, 160.8),
+        Spettro(156.0, 162.4, "17_tigre", Moto(1.15, 1.0, (540, 960), (540, 900)), "dissolvenza",
+                sopra=fx_dissolve, sfondo="23_dissolve", desat=(0.1, 0.05), alfa=lambda t: 1 - ramp(t, 156.6, 160.8),
                 solido=lambda t: 0.5 * (1 - ramp(t, 156.4, 158.6))),
         # 6 · Il ritorno (162-186)
         Q(162.0, 168.4, "24_ritorno", Moto(1.2, 1.02, (540, 960), (540, 960)), "dissolvenza", sopra=fx_ritorno),
