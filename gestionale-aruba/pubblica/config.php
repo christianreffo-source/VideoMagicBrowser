@@ -24,3 +24,25 @@ const ORE_SESSIONE = 12;
 
 // 5) Per quanti giorni tenere le copie di sicurezza giornaliere.
 const GIORNI_BACKUP = 60;
+
+// ============================================================
+//  Email (promemoria automatici e avvisi di nuove richieste)
+// ============================================================
+
+// 6) Indirizzo da cui partono le email: usa una casella del vostro dominio
+//    (es. segreteria@tuosito.it), altrimenti finiscono nello spam.
+//    Lascialo vuoto per non inviare email.
+const MITTENTE_EMAIL = '';
+const MITTENTE_NOME = 'Segreteria';
+
+// 7) A chi avvisare quando arriva una richiesta dal modulo del sito
+//    (uno o più indirizzi separati da virgola). Vuoto = nessun avviso.
+const NOTIFICA_EMAIL = '';
+
+// 8) Indirizzo della vostra informativa privacy, mostrato nel modulo di contatto.
+const URL_PRIVACY = '';
+
+// 9) Facoltativo: un codice segreto per far partire i promemoria da un servizio
+//    esterno (es. cron-job.org) anche nei giorni in cui nessuno apre il gestionale:
+//    https://tuosito.it/gestionale/api.php?azione=cron&codice=IL-CODICE
+const CODICE_CRON = '';

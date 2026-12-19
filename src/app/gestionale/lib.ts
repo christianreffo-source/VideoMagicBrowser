@@ -6,6 +6,8 @@ export type Firma = { _da?: string; _il?: string }
 
 export type TipoCertificato = 'non_agonistico' | 'agonistico' | 'nessuno'
 
+export type QualificaSocio = 'ordinario' | 'fondatore' | 'onorario' | 'istruttore'
+
 export type Socio = Firma & {
   id: string
   nome: string
@@ -13,6 +15,18 @@ export type Socio = Firma & {
   email: string
   telefono: string
   tessera: string
+  // Libro soci
+  numeroIscrizione?: number // progressivo, non si riusa
+  dataNascita?: string
+  luogoNascita?: string
+  codiceFiscale?: string
+  indirizzo?: string // residenza
+  tutore?: string // genitore o tutore, per i minorenni
+  qualifica?: QualificaSocio
+  dataAmmissione?: string
+  dataCessazione?: string // se valorizzata il socio non è più attivo
+  motivoCessazione?: string
+  disciplina?: string
   tipoCertificato: TipoCertificato
   scadenzaCertificato: string // YYYY-MM-DD, vuoto se assente
   scadenzaQuota: string // rinnovo quota associativa
@@ -29,6 +43,49 @@ export type Corso = Firma & {
   note: string
 }
 
+export type EsitoEsame = 'superato' | 'non_superato'
+
+// Esame di passaggio di grado (cintura, kyu, dan…).
+export type Esame = Firma & {
+  id: string
+  socioId: string
+  data: string
+  disciplina: string
+  grado: string
+  esito: EsitoEsame
+  esaminatore: string
+  note: string
+}
+
+export type StatoContatto = 'nuovo' | 'contattato' | 'prova' | 'iscritto' | 'non_interessato'
+export type CorsoInteresse = 'junior' | 'adulti' | ''
+
+// Richiesta di informazioni dal modulo sul sito (chi non è ancora socio).
+export type Contatto = Firma & {
+  id: string
+  data: string // data e ora della richiesta (ISO)
+  nome: string
+  cognome: string
+  email: string
+  telefono: string
+  corso: CorsoInteresse
+  messaggio: string
+  stato: StatoContatto
+  note: string
+  origine: 'modulo' | 'manuale'
+  socioId?: string // quando diventa socio
+}
+
+export const ETICHETTA_STATO_CONTATTO: Record<StatoContatto, string> = {
+  nuovo: 'Nuovo',
+  contattato: 'Contattato',
+  prova: 'Lezione di prova',
+  iscritto: 'Iscritto',
+  non_interessato: 'Non interessato',
+}
+
+export const ETICHETTA_CORSO: Record<Exclude<CorsoInteresse, ''>, string> = { junior: 'Junior (bambini)', adulti: 'Adulti' }
+
 export type TipoMovimento = 'entrata' | 'uscita'
 export type StatoMovimento = 'pagato' | 'da_pagare'
 
@@ -42,6 +99,7 @@ export type Movimento = Firma & {
   controparte: string // socio, fornitore, ente
   metodo: string
   importo: number
+  ricevuta?: string // n. ricevuta cartacea (contanti)
 }
 
 export type Ricorrenza = 'nessuna' | 'mensile' | 'trimestrale' | 'annuale'
@@ -56,10 +114,37 @@ export type Adempimento = Firma & {
   note: string
 }
 
+// Promemoria email automatici al socio (versione online).
+export type RegolaPromemoria = {
+  id: string
+  giorniPrima: number
+  oggetto: string
+  testo: string // segnaposto: {nome} {cognome} {data} {giorni} {associazione}
+}
+
 export type Impostazioni = {
   nomeAssociazione: string
   giorniPreavviso: number // soglia "in scadenza"
+  promemoriaAttivi?: boolean
+  promemoria?: RegolaPromemoria[]
 }
+
+export const PROMEMORIA_PREDEFINITI: RegolaPromemoria[] = [
+  {
+    id: 'cert-30',
+    giorniPrima: 30,
+    oggetto: 'Il tuo certificato medico scade il {data}',
+    testo:
+      'Ciao {nome},\n\nti ricordiamo che il tuo certificato medico scade il {data}, tra {giorni} giorni.\nPrenota per tempo la visita, così potrai continuare ad allenarti senza interruzioni.\n\nA presto!\n{associazione}',
+  },
+  {
+    id: 'cert-15',
+    giorniPrima: 15,
+    oggetto: 'Hai portato il nuovo certificato medico?',
+    testo:
+      'Ciao {nome},\n\nil tuo certificato medico scade il {data}: mancano {giorni} giorni.\nHai già portato il nuovo certificato a scuola? Se non l\'hai ancora fatto, ricordati di consegnarlo alla prossima lezione.\n\nGrazie!\n{associazione}',
+  },
+]
 
 export type Dati = {
   versione: 1
@@ -67,6 +152,8 @@ export type Dati = {
   corsi: Corso[]
   movimenti: Movimento[]
   adempimenti: Adempimento[]
+  esami: Esame[]
+  contatti: Contatto[]
   impostazioni: Impostazioni
 }
 
@@ -88,6 +175,7 @@ export const CATEGORIE_USCITA = [
   'Attrezzatura',
   'Utenze',
   'Formazione',
+  'Spese bancarie',
   'Altro',
 ]
 
@@ -112,6 +200,8 @@ export const datiVuoti = (): Dati => ({
   corsi: [],
   movimenti: [],
   adempimenti: [],
+  esami: [],
+  contatti: [],
   impostazioni: { nomeAssociazione: 'La mia associazione', giorniPreavviso: 30 },
 })
 
@@ -145,6 +235,8 @@ export const normalizza = (input: unknown): Dati => {
     corsi: arr<Corso>(o.corsi),
     movimenti: arr<Movimento>(o.movimenti).map((m) => ({ ...m, importo: Number(m.importo) || 0 })),
     adempimenti: arr<Adempimento>(o.adempimenti),
+    esami: arr<Esame>(o.esami),
+    contatti: arr<Contatto>(o.contatti),
     impostazioni: { ...base.impostazioni, ...(o.impostazioni ?? {}) },
   }
 }
@@ -230,9 +322,46 @@ export type Scadenza = {
 
 export const nomeCompleto = (s: Pick<Socio, 'nome' | 'cognome'>) => `${s.nome} ${s.cognome}`.trim()
 
+// ---------- Libro soci ed esami ----------
+
+export const attivo = (s: Socio) => !s.dataCessazione || s.dataCessazione > oggiISO()
+
+export const ETICHETTA_QUALIFICA: Record<QualificaSocio, string> = {
+  ordinario: 'Ordinario',
+  fondatore: 'Fondatore',
+  onorario: 'Onorario',
+  istruttore: 'Istruttore',
+}
+
+export const eta = (nascita?: string) => {
+  if (!nascita) return null
+  const [a, m, g] = nascita.split('-').map(Number)
+  const oggi = new Date()
+  let anni = oggi.getFullYear() - (a ?? 0)
+  if (oggi.getMonth() + 1 < (m ?? 1) || (oggi.getMonth() + 1 === m && oggi.getDate() < (g ?? 1))) anni--
+  return anni
+}
+
+// Numero d'iscrizione al libro soci: progressivo, mai riutilizzato.
+export const prossimoNumero = (soci: Socio[]) => Math.max(0, ...soci.map((s) => s.numeroIscrizione ?? 0)) + 1
+
+// Esami di un socio, dal più recente.
+export const esamiDi = (dati: Dati, socioId: string) =>
+  dati.esami.filter((e) => e.socioId === socioId).sort((a, b) => b.data.localeCompare(a.data))
+
+// Grado attuale per disciplina: l'ultimo esame superato.
+export const gradiAttuali = (dati: Dati, socioId: string) => {
+  const gradi = new Map<string, Esame>()
+  for (const e of esamiDi(dati, socioId)) {
+    if (e.esito === 'superato' && !gradi.has(e.disciplina)) gradi.set(e.disciplina, e)
+  }
+  return [...gradi.values()]
+}
+
 export const tutteLeScadenze = (dati: Dati): Scadenza[] => {
   const out: Scadenza[] = []
   for (const s of dati.soci) {
+    if (!attivo(s)) continue // i soci cessati non hanno più scadenze
     if (s.scadenzaCertificato && s.tipoCertificato !== 'nessuno') {
       out.push({
         chiave: `cert-${s.id}`,
@@ -416,9 +545,44 @@ export const datiEsempio = (): Dati => {
     scadenzaQuota: t(quota as number),
     note: '',
   }))
+  const nascite = ['1998-04-12', '2011-09-03', '1990-01-25', '2009-06-30', '1985-11-08']
+  soci.forEach((s, i) => {
+    s.numeroIscrizione = i + 1
+    s.dataNascita = nascite[i]
+    s.luogoNascita = 'Milano'
+    s.qualifica = i === 0 ? 'istruttore' : 'ordinario'
+    s.dataAmmissione = t(-365 * (5 - i))
+    s.disciplina = 'Karate'
+    if ((eta(s.dataNascita) ?? 99) < 18) s.tutore = `Genitore di ${s.nome}`
+  })
+  const esame = (socio: Socio, giorni: number, grado: string, esito: EsitoEsame = 'superato'): Esame => ({
+    id: nuovoId(),
+    socioId: socio.id,
+    data: t(giorni),
+    disciplina: 'Karate',
+    grado,
+    esito,
+    esaminatore: 'M° Esempio',
+    note: '',
+  })
+  const [g, m, sa, l] = soci as [Socio, Socio, Socio, Socio, Socio]
   return {
     versione: 1,
     soci,
+    contatti: [
+      { id: nuovoId(), data: new Date(Date.now() - 2 * 86_400_000).toISOString(), nome: 'Paolo', cognome: 'Neri', email: 'paolo.neri@esempio.it', telefono: '3471234000', corso: 'adulti', messaggio: 'Vorrei provare una lezione', stato: 'nuovo', note: '', origine: 'modulo' },
+      { id: nuovoId(), data: new Date(Date.now() - 9 * 86_400_000).toISOString(), nome: 'Chiara', cognome: 'Galli', email: 'chiara.galli@esempio.it', telefono: '3489876000', corso: 'junior', messaggio: 'Per mio figlio di 8 anni', stato: 'prova', note: 'Prova giovedì', origine: 'modulo' },
+    ],
+    esami: [
+      esame(g, -1500, 'Cintura marrone'),
+      esame(g, -800, '1° Dan'),
+      esame(g, -60, '2° Dan'),
+      esame(m, -400, 'Cintura gialla'),
+      esame(m, -150, 'Cintura arancione'),
+      esame(sa, -200, 'Cintura verde'),
+      esame(l, -300, 'Cintura blu'),
+      esame(l, -100, 'Cintura marrone', 'non_superato'),
+    ],
     corsi: [
       { id: nuovoId(), titolo: 'BLSD (defibrillatore)', partecipante: 'Luca Ferrari', ente: 'IRC', dataConseguimento: t(-700), scadenza: t(30), note: '' },
       { id: nuovoId(), titolo: 'Primo soccorso', partecipante: 'Sara Colombo', ente: 'Croce Rossa', dataConseguimento: t(-1000), scadenza: t(-3), note: '' },
@@ -443,7 +607,7 @@ export const datiEsempio = (): Dati => {
 
 // ---------- Unione di modifiche concorrenti ----------
 
-const COLLEZIONI = ['soci', 'corsi', 'movimenti', 'adempimenti'] as const
+const COLLEZIONI = ['soci', 'corsi', 'movimenti', 'adempimenti', 'esami', 'contatti'] as const
 const uguali = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 // Unione a tre vie: applica sulla versione `server` le modifiche fatte in

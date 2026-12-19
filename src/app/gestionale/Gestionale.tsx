@@ -7,8 +7,22 @@ import {
   CATEGORIE_ENTRATA,
   CATEGORIE_USCITA,
   Corso,
+  Contatto,
   Dati,
+  ETICHETTA_CORSO,
+  ETICHETTA_QUALIFICA,
+  ETICHETTA_STATO_CONTATTO,
+  Esame,
   Firma,
+  PROMEMORIA_PREDEFINITI,
+  QualificaSocio,
+  RegolaPromemoria,
+  StatoContatto,
+  attivo,
+  esamiDi,
+  eta,
+  gradiAttuali,
+  prossimoNumero,
   METODI,
   Movimento,
   Scadenza,
@@ -36,15 +50,18 @@ import {
   unisci,
   urgenza,
 } from './lib'
+import { ImportaMovimenti, Importazione } from './Importa'
 import { Archivio, ArchivioLocale, ErroreApi, Utente, VoceRegistro, chiamaApi } from './archivio'
 
-type Sezione = 'scadenzario' | 'soci' | 'corsi' | 'movimenti' | 'adempimenti' | 'impostazioni'
+type Sezione = 'scadenzario' | 'contatti' | 'soci' | 'esami' | 'corsi' | 'movimenti' | 'adempimenti' | 'impostazioni'
 
 const SEZIONI: { id: Sezione; label: string }[] = [
   { id: 'scadenzario', label: 'Scadenzario' },
-  { id: 'soci', label: 'Soci e certificati' },
+  { id: 'contatti', label: 'Contatti' },
+  { id: 'soci', label: 'Libro soci' },
+  { id: 'esami', label: 'Esami e gradi' },
   { id: 'corsi', label: 'Corsi e brevetti' },
-  { id: 'movimenti', label: 'Pagamenti' },
+  { id: 'movimenti', label: 'Bilancio' },
   { id: 'adempimenti', label: 'Adempimenti' },
   { id: 'impostazioni', label: 'Impostazioni' },
 ]
@@ -293,6 +310,7 @@ export default function Gestionale({ archivio: archivioProp, utente, api, onEsci
   const scadenze = useMemo(() => tutteLeScadenze(dati), [dati])
   const preavviso = dati.impostazioni.giorniPreavviso
   const daGestire = scadenze.filter((s) => giorniA(s.data) <= preavviso).length
+  const nuoviContatti = dati.contatti.filter((c) => c.stato === 'nuovo').length
 
   if (errore)
     return (
@@ -306,8 +324,8 @@ export default function Gestionale({ archivio: archivioProp, utente, api, onEsci
   if (!pronto) return <div className="p-10 text-stone-500">Caricamento…</div>
 
   return (
-    <div className="min-h-screen bg-stone-50">
-      <header className="border-b border-stone-200 bg-white">
+    <div className="min-h-screen bg-stone-50 print:bg-white">
+      <header className="border-b border-stone-200 bg-white print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Gestionale scadenze</p>
@@ -353,14 +371,19 @@ export default function Gestionale({ archivio: archivioProp, utente, api, onEsci
               }`}
             >
               {s.label}
+              {s.id === 'contatti' && nuoviContatti > 0 ? (
+                <span className="ml-1.5 rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] text-white">{nuoviContatti}</span>
+              ) : null}
             </button>
           ))}
         </nav>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 print:max-w-none print:p-0">
         {sezione === 'scadenzario' && <Scadenzario dati={dati} scadenze={scadenze} aggiorna={aggiorna} vai={setSezione} />}
+        {sezione === 'contatti' && <SezioneContatti dati={dati} aggiorna={aggiorna} remoto={archivio.remoto} />}
         {sezione === 'soci' && <SezioneSoci dati={dati} aggiorna={aggiorna} />}
+        {sezione === 'esami' && <SezioneEsami dati={dati} aggiorna={aggiorna} />}
         {sezione === 'corsi' && <SezioneCorsi dati={dati} aggiorna={aggiorna} />}
         {sezione === 'movimenti' && <SezioneMovimenti dati={dati} aggiorna={aggiorna} />}
         {sezione === 'adempimenti' && <SezioneAdempimenti dati={dati} aggiorna={aggiorna} />}
@@ -551,9 +574,258 @@ const completaAdempimento = (d: Dati, id: string): Dati => {
   return { ...d, adempimenti: lista }
 }
 
-// ---------- Soci ----------
+// ---------- Contatti (richieste dal sito) ----------
 
-const socioVuoto = (): Socio => ({
+const contattoVuoto = (): Contatto => ({
+  id: '',
+  data: new Date().toISOString(),
+  nome: '',
+  cognome: '',
+  email: '',
+  telefono: '',
+  corso: '',
+  messaggio: '',
+  stato: 'nuovo',
+  note: '',
+  origine: 'manuale',
+})
+
+const STILE_STATO: Record<StatoContatto, string> = {
+  nuovo: 'bg-red-100 text-red-800',
+  contattato: 'bg-amber-100 text-amber-800',
+  prova: 'bg-sky-100 text-sky-800',
+  iscritto: 'bg-emerald-100 text-emerald-800',
+  non_interessato: 'bg-stone-200 text-stone-600',
+}
+
+const whatsappContatto = (c: Contatto, associazione: string) => {
+  const corso = c.corso ? ` per il corso ${c.corso === 'junior' ? 'Junior' : 'Adulti'}` : ''
+  const testo = `Ciao ${c.nome}, ti scriviamo da ${associazione}: grazie per averci contattato${corso}! Ti va di venire a fare una lezione di prova?`
+  return linkWhatsApp({ chiave: '', tipo: 'quota', data: '', titolo: '', dettaglio: '', riferimentoId: '', telefono: c.telefono }, associazione).replace(
+    /\?text=.*$/,
+    `?text=${encodeURIComponent(testo)}`,
+  )
+}
+
+function SezioneContatti({ dati, aggiorna, remoto }: PropsSezione & { remoto: boolean }) {
+  const [modifica, setModifica] = useState<Contatto | null>(null)
+  const [daConvertire, setDaConvertire] = useState<Contatto | null>(null)
+  const [filtro, setFiltro] = useState<'aperti' | 'tutti'>('aperti')
+  const [corso, setCorso] = useState<'' | 'junior' | 'adulti'>('')
+  const associazione = dati.impostazioni.nomeAssociazione
+  const lista = dati.contatti
+    .filter((c) => filtro === 'tutti' || ['nuovo', 'contattato', 'prova'].includes(c.stato))
+    .filter((c) => !corso || c.corso === corso)
+    .sort((a, b) => b.data.localeCompare(a.data))
+  const conta = (st: StatoContatto) => dati.contatti.filter((c) => c.stato === st).length
+  const imposta = (id: string, p: Partial<Contatto>) => aggiorna((d) => ({ ...d, contatti: d.contatti.map((c) => (c.id === id ? { ...c, ...p } : c)) }))
+  const salva = (c: Contatto) => {
+    aggiorna((d) => ({ ...d, contatti: c.id ? d.contatti.map((x) => (x.id === c.id ? c : x)) : [...d.contatti, { ...c, id: nuovoId() }] }))
+    setModifica(null)
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {(Object.keys(ETICHETTA_STATO_CONTATTO) as StatoContatto[]).map((st) => (
+          <Tile key={st} label={ETICHETTA_STATO_CONTATTO[st]} valore={conta(st)} tono={st === 'nuovo' && conta(st) ? 'text-red-700' : 'text-stone-900'} />
+        ))}
+      </div>
+      <div>
+        <Barra>
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-stone-200/60 p-1">
+            {(
+              [
+                ['aperti', 'Da seguire'],
+                ['tutti', 'Tutti'],
+              ] as const
+            ).map(([k, l]) => (
+              <button
+                key={k}
+                className={`rounded-md px-3 py-1.5 text-sm font-semibold ${filtro === k ? 'bg-white text-stone-900 shadow' : 'text-stone-600'}`}
+                onClick={() => setFiltro(k)}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          <select className={select} value={corso} onChange={(e) => setCorso(e.target.value as typeof corso)}>
+            <option value="">Tutti i corsi</option>
+            <option value="junior">Junior</option>
+            <option value="adulti">Adulti</option>
+          </select>
+          <button className={`${btnPrimario} ml-auto`} onClick={() => setModifica(contattoVuoto())}>
+            + Nuovo contatto
+          </button>
+        </Barra>
+        {lista.length === 0 ? (
+          <Vuoto
+            testo={
+              remoto
+                ? 'Nessuna richiesta da seguire. Le richieste del modulo sul sito arrivano qui da sole (il codice da inserire nel sito è in Impostazioni).'
+                : 'Nessuna richiesta. Il modulo da inserire nel sito è disponibile nella versione online del gestionale.'
+            }
+          />
+        ) : (
+          <ul className="space-y-2">
+            {lista.map((c) => (
+              <li key={c.id} className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-4 lg:flex-row lg:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-stone-900">
+                      {c.nome} {c.cognome}
+                    </span>
+                    {c.corso ? <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[11px] font-semibold text-stone-700">{ETICHETTA_CORSO[c.corso]}</span> : null}
+                    <span className="text-xs text-stone-500">
+                      {formattaDataOra(c.data)}
+                      {c.origine === 'modulo' ? ' · dal sito' : ''}
+                    </span>
+                  </p>
+                  <p className="text-sm text-stone-600">{[c.telefono, c.email].filter(Boolean).join(' · ')}</p>
+                  {c.messaggio ? <p className="mt-1 text-sm italic text-stone-700">“{c.messaggio}”</p> : null}
+                  {c.note ? <p className="mt-1 text-xs text-stone-500">Note: {c.note}</p> : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <select
+                    className={`rounded-md border-0 px-2 py-1 text-xs font-semibold ${STILE_STATO[c.stato]}`}
+                    value={c.stato}
+                    onChange={(e) => imposta(c.id, { stato: e.target.value as StatoContatto })}
+                  >
+                    {(Object.keys(ETICHETTA_STATO_CONTATTO) as StatoContatto[]).map((st) => (
+                      <option key={st} value={st}>
+                        {ETICHETTA_STATO_CONTATTO[st]}
+                      </option>
+                    ))}
+                  </select>
+                  {c.telefono ? (
+                    <a
+                      className={btnPiccolo}
+                      href={whatsappContatto(c, associazione)}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => c.stato === 'nuovo' && imposta(c.id, { stato: 'contattato' })}
+                    >
+                      💬 WhatsApp
+                    </a>
+                  ) : null}
+                  {c.telefono ? (
+                    <a className={btnPiccolo} href={`tel:${c.telefono.replace(/\s/g, '')}`}>
+                      📞
+                    </a>
+                  ) : null}
+                  {c.email ? (
+                    <a className={btnPiccolo} href={`mailto:${encodeURIComponent(c.email)}`}>
+                      ✉️
+                    </a>
+                  ) : null}
+                  {c.socioId ? (
+                    <span className="text-xs font-semibold text-emerald-700">✓ Socio</span>
+                  ) : (
+                    <button className={btnPiccoloScuro} onClick={() => setDaConvertire(c)}>
+                      Trasforma in socio
+                    </button>
+                  )}
+                  <button className={btnPiccolo} onClick={() => setModifica(c)}>
+                    Modifica
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {modifica ? (
+        <FormContatto
+          iniziale={modifica}
+          onChiudi={() => setModifica(null)}
+          onSalva={salva}
+          onElimina={modifica.id ? () => (aggiorna((d) => ({ ...d, contatti: d.contatti.filter((x) => x.id !== modifica.id) })), setModifica(null)) : undefined}
+        />
+      ) : null}
+      {daConvertire ? (
+        <FormSocio
+          iniziale={{
+            ...socioVuoto(prossimoNumero(dati.soci)),
+            nome: daConvertire.nome,
+            cognome: daConvertire.cognome,
+            email: daConvertire.email,
+            telefono: daConvertire.telefono,
+            note: [daConvertire.corso ? `Corso ${daConvertire.corso === 'junior' ? 'Junior' : 'Adulti'}` : '', daConvertire.note].filter(Boolean).join(' · '),
+          }}
+          dati={dati}
+          aggiorna={aggiorna}
+          onChiudi={() => setDaConvertire(null)}
+          onSalva={(socio) => {
+            const id = nuovoId()
+            aggiorna((d) => ({
+              ...d,
+              soci: [...d.soci, { ...socio, id }],
+              contatti: d.contatti.map((x) => (x.id === daConvertire.id ? { ...x, stato: 'iscritto', socioId: id } : x)),
+            }))
+            setDaConvertire(null)
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function FormContatto({
+  iniziale,
+  onChiudi,
+  onSalva,
+  onElimina,
+}: {
+  iniziale: Contatto
+  onChiudi: () => void
+  onSalva: (c: Contatto) => void
+  onElimina?: () => void
+}) {
+  const [c, set] = useState(iniziale)
+  const u = <K extends keyof Contatto>(k: K, v: Contatto[K]) => set((p) => ({ ...p, [k]: v }))
+  return (
+    <Modale titolo={iniziale.id ? 'Modifica contatto' : 'Nuovo contatto'} onChiudi={onChiudi} onSalva={() => onSalva(c)} onElimina={onElimina} firma={iniziale}>
+      <Campo label="Nome">
+        <input className={input} required value={c.nome} onChange={(e) => u('nome', e.target.value)} />
+      </Campo>
+      <Campo label="Cognome">
+        <input className={input} value={c.cognome} onChange={(e) => u('cognome', e.target.value)} />
+      </Campo>
+      <Campo label="Cellulare">
+        <input className={input} type="tel" value={c.telefono} onChange={(e) => u('telefono', e.target.value)} />
+      </Campo>
+      <Campo label="Email">
+        <input className={input} type="email" value={c.email} onChange={(e) => u('email', e.target.value)} />
+      </Campo>
+      <Campo label="Corso di interesse">
+        <select className={input} value={c.corso} onChange={(e) => u('corso', e.target.value as Contatto['corso'])}>
+          <option value="">—</option>
+          <option value="junior">Junior (bambini)</option>
+          <option value="adulti">Adulti</option>
+        </select>
+      </Campo>
+      <Campo label="Stato">
+        <select className={input} value={c.stato} onChange={(e) => u('stato', e.target.value as StatoContatto)}>
+          {(Object.keys(ETICHETTA_STATO_CONTATTO) as StatoContatto[]).map((st) => (
+            <option key={st} value={st}>
+              {ETICHETTA_STATO_CONTATTO[st]}
+            </option>
+          ))}
+        </select>
+      </Campo>
+      <Campo label="Messaggio" largo>
+        <textarea className={input} rows={2} value={c.messaggio} onChange={(e) => u('messaggio', e.target.value)} />
+      </Campo>
+      <Campo label="Note interne" largo>
+        <textarea className={input} rows={2} value={c.note} onChange={(e) => u('note', e.target.value)} placeholder="Es. prova fissata giovedì alle 18" />
+      </Campo>
+    </Modale>
+  )
+}
+
+// ---------- Libro soci ----------
+
+const socioVuoto = (numero: number): Socio => ({
   id: '',
   nome: '',
   cognome: '',
@@ -564,16 +836,61 @@ const socioVuoto = (): Socio => ({
   scadenzaCertificato: '',
   scadenzaQuota: '',
   note: '',
+  numeroIscrizione: numero,
+  qualifica: 'ordinario',
+  dataAmmissione: oggiISO(),
 })
+
+type FiltroSoci = 'attivi' | 'cessati' | 'tutti'
+
+const INTESTAZIONI_LIBRO = [
+  'N.',
+  'Cognome',
+  'Nome',
+  'Data di nascita',
+  'Luogo di nascita',
+  'Codice fiscale',
+  'Residenza',
+  'Qualifica',
+  'Data ammissione',
+  'Data cessazione',
+  'Motivo cessazione',
+  'Genitore / tutore',
+]
+
+const rigaLibro = (s: Socio) => [
+  String(s.numeroIscrizione ?? ''),
+  s.cognome,
+  s.nome,
+  s.dataNascita ? formattaData(s.dataNascita) : '',
+  s.luogoNascita ?? '',
+  s.codiceFiscale ?? '',
+  s.indirizzo ?? '',
+  s.qualifica ? ETICHETTA_QUALIFICA[s.qualifica] : '',
+  s.dataAmmissione ? formattaData(s.dataAmmissione) : '',
+  s.dataCessazione ? formattaData(s.dataCessazione) : '',
+  s.motivoCessazione ?? '',
+  s.tutore ?? '',
+]
 
 function SezioneSoci({ dati, aggiorna }: PropsSezione) {
   const [modifica, setModifica] = useState<Socio | null>(null)
+  const [importa, setImporta] = useState(false)
   const [cerca, setCerca] = useState('')
+  const [filtro, setFiltro] = useState<FiltroSoci>('attivi')
   const preavviso = dati.impostazioni.giorniPreavviso
+  const attivi = dati.soci.filter(attivo).length
   const lista = dati.soci
-    .filter((s) => `${nomeCompleto(s)} ${s.tessera} ${s.email}`.toLowerCase().includes(cerca.toLowerCase()))
-    .sort((a, b) => a.cognome.localeCompare(b.cognome))
-  const senzaCertificato = dati.soci.filter((s) => s.tipoCertificato !== 'nessuno' && !s.scadenzaCertificato).length
+    .filter((s) => (filtro === 'tutti' ? true : filtro === 'attivi' ? attivo(s) : !attivo(s)))
+    .filter((s) =>
+      `${nomeCompleto(s)} ${s.cognome} ${s.tessera} ${s.email} ${s.codiceFiscale ?? ''} ${s.numeroIscrizione ?? ''}`
+        .toLowerCase()
+        .includes(cerca.toLowerCase()),
+    )
+    .sort((a, b) => a.cognome.localeCompare(b.cognome) || a.nome.localeCompare(b.nome))
+  const senzaCertificato = dati.soci.filter((s) => attivo(s) && s.tipoCertificato !== 'nessuno' && !s.scadenzaCertificato).length
+  // Il libro soci si stampa in ordine di iscrizione.
+  const libro = [...dati.soci].sort((a, b) => (a.numeroIscrizione ?? 1e9) - (b.numeroIscrizione ?? 1e9))
 
   const salva = (s: Socio) => {
     aggiorna((d) => ({
@@ -585,112 +902,313 @@ function SezioneSoci({ dati, aggiorna }: PropsSezione) {
 
   return (
     <div>
-      <Barra>
-        <input className={`${inputBase} w-full max-w-xs`} placeholder="Cerca socio…" value={cerca} onChange={(e) => setCerca(e.target.value)} />
-        <div className="ml-auto flex gap-2">
-          <button
-            className={btnSecondario}
-            onClick={() =>
-              scaricaFile(
-                'soci.csv',
-                generaCSV(
-                  ['Cognome', 'Nome', 'Tessera', 'Email', 'Telefono', 'Certificato', 'Scadenza certificato', 'Scadenza quota'],
-                  dati.soci.map((s) => [s.cognome, s.nome, s.tessera, s.email, s.telefono, s.tipoCertificato, s.scadenzaCertificato, s.scadenzaQuota]),
-                ),
-                'text/csv',
-              )
-            }
-          >
-            Esporta CSV
-          </button>
-          <button className={btnPrimario} onClick={() => setModifica(socioVuoto())}>
-            + Nuovo socio
-          </button>
-        </div>
-      </Barra>
-      {senzaCertificato > 0 ? (
-        <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          ⚠️ {senzaCertificato} {senzaCertificato === 1 ? 'socio non ha' : 'soci non hanno'} la data del certificato medico.
-        </p>
-      ) : null}
-      {lista.length === 0 ? (
-        <Vuoto testo={cerca ? 'Nessun socio trovato.' : 'Nessun socio registrato.'} />
-      ) : (
-        <Tabella intestazioni={['Socio', 'Contatti', 'Certificato medico', 'Quota associativa', '']}>
-          {lista.map((s) => (
-            <tr key={s.id} className="hover:bg-stone-50">
-              <td className="px-4 py-3">
-                <p className="font-semibold text-stone-900">{nomeCompleto(s)}</p>
-                {s.tessera ? <p className="text-xs text-stone-500">Tessera {s.tessera}</p> : null}
-              </td>
-              <td className="px-4 py-3 text-xs text-stone-600">
-                <p>{s.email}</p>
-                <p>{s.telefono}</p>
-              </td>
-              <td className="px-4 py-3">
-                {s.tipoCertificato === 'nessuno' ? (
-                  <span className="text-xs text-stone-400">Non richiesto</span>
-                ) : (
-                  <div>
-                    <BadgeData data={s.scadenzaCertificato} preavviso={preavviso} />
-                    <p className="text-[11px] text-stone-500">{s.tipoCertificato === 'agonistico' ? 'Agonistico' : 'Non agonistico'}</p>
-                  </div>
-                )}
-              </td>
-              <td className="px-4 py-3">
-                <BadgeData data={s.scadenzaQuota} preavviso={preavviso} />
-              </td>
-              <td className="px-4 py-3 text-right">
-                <button className={btnPiccolo} onClick={() => setModifica(s)}>
-                  Modifica
+      <div className="print:hidden">
+        <Barra>
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-stone-200/60 p-1">
+            {(
+              [
+                ['attivi', `Attivi (${attivi})`],
+                ['cessati', `Storici (${dati.soci.length - attivi})`],
+                ['tutti', 'Tutti'],
+              ] as const
+            ).map(([k, l]) => (
+              <button
+                key={k}
+                className={`rounded-md px-3 py-1.5 text-sm font-semibold ${filtro === k ? 'bg-white text-stone-900 shadow' : 'text-stone-600'}`}
+                onClick={() => setFiltro(k)}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          <input className={`${inputBase} w-full max-w-xs`} placeholder="Cerca per nome, CF, tessera…" value={cerca} onChange={(e) => setCerca(e.target.value)} />
+          <div className="ml-auto flex flex-wrap gap-2">
+            <button className={btnSecondario} onClick={() => setImporta(true)}>
+              ⬆️ Importa da Excel
+            </button>
+            <button
+              className={btnSecondario}
+              onClick={() =>
+                scaricaFile(
+                  'libro-soci.csv',
+                  generaCSV(
+                    [...INTESTAZIONI_LIBRO, 'Email', 'Telefono', 'Tessera', 'Certificato', 'Scadenza certificato', 'Scadenza quota', 'Gradi'],
+                    libro.map((s) => [
+                      ...rigaLibro(s),
+                      s.email,
+                      s.telefono,
+                      s.tessera,
+                      s.tipoCertificato,
+                      s.scadenzaCertificato,
+                      s.scadenzaQuota,
+                      gradiAttuali(dati, s.id)
+                        .map((e) => `${e.disciplina ? `${e.disciplina}: ` : ''}${e.grado}`)
+                        .join(', '),
+                    ]),
+                  ),
+                  'text/csv',
+                )
+              }
+            >
+              Esporta
+            </button>
+            <button className={btnSecondario} onClick={() => window.print()}>
+              🖨️ Stampa libro soci
+            </button>
+            <button className={btnPrimario} onClick={() => setModifica(socioVuoto(prossimoNumero(dati.soci)))}>
+              + Nuovo socio
+            </button>
+          </div>
+        </Barra>
+        {senzaCertificato > 0 ? (
+          <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            ⚠️ {senzaCertificato} {senzaCertificato === 1 ? 'socio attivo non ha' : 'soci attivi non hanno'} la data del certificato medico.
+          </p>
+        ) : null}
+        {lista.length === 0 ? (
+          <Vuoto
+            testo={cerca ? 'Nessun socio trovato.' : 'Nessun socio in questo elenco.'}
+            azione={
+              dati.soci.length === 0 ? (
+                <button className={btnPrimario} onClick={() => setImporta(true)}>
+                  Importa l&apos;elenco da Excel
                 </button>
-              </td>
+              ) : undefined
+            }
+          />
+        ) : (
+          <Tabella intestazioni={['N.', 'Socio', 'Grado', 'Certificato medico', 'Quota', '']}>
+            {lista.map((s) => {
+              const anni = eta(s.dataNascita)
+              const gradi = gradiAttuali(dati, s.id)
+              return (
+                <tr key={s.id} className={`hover:bg-stone-50 ${attivo(s) ? '' : 'text-stone-500'}`}>
+                  <td className="px-4 py-3 text-xs tabular-nums text-stone-500">{s.numeroIscrizione ?? '—'}</td>
+                  <td className="px-4 py-3">
+                    <p className="font-semibold text-stone-900">
+                      {s.cognome} {s.nome}
+                      {anni != null && anni < 18 ? (
+                        <span className="ml-1.5 rounded bg-sky-100 px-1.5 py-0.5 text-[11px] font-semibold text-sky-800">junior</span>
+                      ) : null}
+                      {!attivo(s) ? (
+                        <span className="ml-1.5 rounded bg-stone-200 px-1.5 py-0.5 text-[11px] font-semibold text-stone-600">cessato</span>
+                      ) : null}
+                    </p>
+                    <p className="text-xs text-stone-500">
+                      {[anni != null ? `${anni} anni` : '', s.qualifica && s.qualifica !== 'ordinario' ? ETICHETTA_QUALIFICA[s.qualifica] : '', s.telefono || s.email]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3 text-sm">
+                    {gradi.length ? (
+                      gradi.map((e) => (
+                        <p key={e.id}>
+                          <span className="font-semibold text-stone-900">{e.grado}</span>
+                          <span className="text-xs text-stone-500"> · {formattaData(e.data)}</span>
+                        </p>
+                      ))
+                    ) : (
+                      <span className="text-xs text-stone-400">—</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    {!attivo(s) ? (
+                      <span className="text-xs text-stone-400">—</span>
+                    ) : s.tipoCertificato === 'nessuno' ? (
+                      <span className="text-xs text-stone-400">Non richiesto</span>
+                    ) : (
+                      <div>
+                        <BadgeData data={s.scadenzaCertificato} preavviso={preavviso} />
+                        <p className="text-[11px] text-stone-500">{s.tipoCertificato === 'agonistico' ? 'Agonistico' : 'Non agonistico'}</p>
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">{attivo(s) ? <BadgeData data={s.scadenzaQuota} preavviso={preavviso} /> : null}</td>
+                  <td className="px-4 py-3 text-right">
+                    <button className={btnPiccolo} onClick={() => setModifica(s)}>
+                      Scheda
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
+          </Tabella>
+        )}
+      </div>
+
+      {/* Versione per la stampa del libro soci */}
+      <div className="hidden print:block">
+        <h1 className="mb-1 text-lg font-bold">Libro soci – {dati.impostazioni.nomeAssociazione}</h1>
+        <p className="mb-3 text-xs">Aggiornato al {formattaData(oggiISO())} · {dati.soci.length} iscritti, di cui {attivi} attivi</p>
+        <table className="w-full border-collapse text-[9px]">
+          <thead>
+            <tr>
+              {INTESTAZIONI_LIBRO.map((h) => (
+                <th key={h} className="border border-stone-400 px-1 py-0.5 text-left">
+                  {h}
+                </th>
+              ))}
             </tr>
-          ))}
-        </Tabella>
-      )}
+          </thead>
+          <tbody>
+            {libro.map((s) => (
+              <tr key={s.id}>
+                {rigaLibro(s).map((c, i) => (
+                  <td key={i} className="border border-stone-400 px-1 py-0.5">
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
       {modifica ? (
         <FormSocio
           iniziale={modifica}
+          dati={dati}
+          aggiorna={aggiorna}
           onChiudi={() => setModifica(null)}
           onSalva={salva}
-          onElimina={modifica.id ? () => (aggiorna((d) => ({ ...d, soci: d.soci.filter((x) => x.id !== modifica.id) })), setModifica(null)) : undefined}
+          onElimina={
+            modifica.id
+              ? () => (
+                  aggiorna((d) => ({ ...d, soci: d.soci.filter((x) => x.id !== modifica.id), esami: d.esami.filter((e) => e.socioId !== modifica.id) })),
+                  setModifica(null)
+                )
+              : undefined
+          }
         />
       ) : null}
+      {importa ? <Importazione dati={dati} aggiorna={aggiorna} onChiudi={() => setImporta(false)} /> : null}
     </div>
   )
 }
 
+function Sottotitolo({ children }: { children: ReactNode }) {
+  return <h3 className="-mb-1 mt-2 border-b border-stone-200 pb-1 text-sm font-bold text-stone-900 sm:col-span-2">{children}</h3>
+}
+
 function FormSocio({
   iniziale,
+  dati,
+  aggiorna,
   onChiudi,
   onSalva,
   onElimina,
-}: {
+}: PropsSezione & {
   iniziale: Socio
   onChiudi: () => void
   onSalva: (s: Socio) => void
   onElimina?: () => void
 }) {
   const [s, set] = useState(iniziale)
+  const [esame, setEsame] = useState<Esame | null>(null)
   const c = <K extends keyof Socio>(k: K, v: Socio[K]) => set((p) => ({ ...p, [k]: v }))
+  const anni = eta(s.dataNascita)
+  const esami = s.id ? esamiDi(dati, s.id) : []
+  const numeroDoppio = s.numeroIscrizione != null && dati.soci.some((x) => x.id !== s.id && x.numeroIscrizione === s.numeroIscrizione)
+
+  if (esame)
+    return (
+      <FormEsame
+        iniziale={esame}
+        dati={dati}
+        onChiudi={() => setEsame(null)}
+        onSalva={(e) => {
+          aggiorna((d) => ({ ...d, esami: e.id ? d.esami.map((x) => (x.id === e.id ? e : x)) : [...d.esami, { ...e, id: nuovoId() }] }))
+          setEsame(null)
+        }}
+        onElimina={esame.id ? () => (aggiorna((d) => ({ ...d, esami: d.esami.filter((x) => x.id !== esame.id) })), setEsame(null)) : undefined}
+      />
+    )
+
   return (
-    <Modale titolo={iniziale.id ? 'Modifica socio' : 'Nuovo socio'} onChiudi={onChiudi} onSalva={() => onSalva(s)} onElimina={onElimina} firma={iniziale}>
+    <Modale titolo={iniziale.id ? `${iniziale.cognome} ${iniziale.nome}` : 'Nuovo socio'} onChiudi={onChiudi} onSalva={() => onSalva(s)} onElimina={onElimina} firma={iniziale}>
+      <Sottotitolo>Anagrafica</Sottotitolo>
       <Campo label="Nome">
         <input className={input} required value={s.nome} onChange={(e) => c('nome', e.target.value)} />
       </Campo>
       <Campo label="Cognome">
         <input className={input} required value={s.cognome} onChange={(e) => c('cognome', e.target.value)} />
       </Campo>
-      <Campo label="Email">
+      <Campo label={`Data di nascita${anni != null ? ` (${anni} anni)` : ''}`}>
+        <input className={input} type="date" value={s.dataNascita ?? ''} onChange={(e) => c('dataNascita', e.target.value)} />
+      </Campo>
+      <Campo label="Luogo di nascita">
+        <input className={input} value={s.luogoNascita ?? ''} onChange={(e) => c('luogoNascita', e.target.value)} />
+      </Campo>
+      <Campo label="Codice fiscale">
+        <input
+          className={`${input} uppercase`}
+          maxLength={16}
+          value={s.codiceFiscale ?? ''}
+          onChange={(e) => c('codiceFiscale', e.target.value.toUpperCase().replace(/\s/g, ''))}
+        />
+      </Campo>
+      <Campo label="Residenza">
+        <input className={input} value={s.indirizzo ?? ''} onChange={(e) => c('indirizzo', e.target.value)} />
+      </Campo>
+      {anni != null && anni < 18 ? (
+        <Campo label="Genitore / tutore" largo>
+          <input className={input} value={s.tutore ?? ''} onChange={(e) => c('tutore', e.target.value)} placeholder="Nome e cognome di chi esercita la responsabilità genitoriale" />
+        </Campo>
+      ) : null}
+
+      <Sottotitolo>Contatti</Sottotitolo>
+      <Campo label={anni != null && anni < 18 ? 'Email (del genitore)' : 'Email'}>
         <input className={input} type="email" value={s.email} onChange={(e) => c('email', e.target.value)} />
       </Campo>
       <Campo label="Telefono (per WhatsApp)">
         <input className={input} type="tel" value={s.telefono} onChange={(e) => c('telefono', e.target.value)} />
       </Campo>
+
+      <Sottotitolo>Iscrizione</Sottotitolo>
+      <Campo label={numeroDoppio ? '⚠️ N. iscrizione già usato' : 'N. iscrizione libro soci'}>
+        <input
+          className={input}
+          type="number"
+          min={1}
+          value={s.numeroIscrizione ?? ''}
+          onChange={(e) => c('numeroIscrizione', e.target.value ? Number(e.target.value) : undefined)}
+        />
+      </Campo>
+      <Campo label="Qualifica">
+        <select className={input} value={s.qualifica ?? 'ordinario'} onChange={(e) => c('qualifica', e.target.value as QualificaSocio)}>
+          {Object.entries(ETICHETTA_QUALIFICA).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+      </Campo>
+      <Campo label="Data di ammissione">
+        <input className={input} type="date" value={s.dataAmmissione ?? ''} onChange={(e) => c('dataAmmissione', e.target.value)} />
+      </Campo>
       <Campo label="N. tessera">
         <input className={input} value={s.tessera} onChange={(e) => c('tessera', e.target.value)} />
       </Campo>
+      <Campo label="Disciplina">
+        <input className={input} list="discipline" value={s.disciplina ?? ''} onChange={(e) => c('disciplina', e.target.value)} />
+        <ListaDiscipline dati={dati} />
+      </Campo>
+      <Campo label="Data cessazione (se non è più socio)">
+        <input className={input} type="date" value={s.dataCessazione ?? ''} onChange={(e) => c('dataCessazione', e.target.value)} />
+      </Campo>
+      {s.dataCessazione ? (
+        <Campo label="Motivo cessazione" largo>
+          <input className={input} list="motivi" value={s.motivoCessazione ?? ''} onChange={(e) => c('motivoCessazione', e.target.value)} />
+          <datalist id="motivi">
+            {['Dimissioni', 'Mancato rinnovo della quota', 'Trasferimento', 'Esclusione', 'Decesso'].map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
+        </Campo>
+      ) : null}
+
+      <Sottotitolo>Certificato medico e quota</Sottotitolo>
       <Campo label="Tipo certificato medico">
         <select className={input} value={s.tipoCertificato} onChange={(e) => c('tipoCertificato', e.target.value as Socio['tipoCertificato'])}>
           <option value="non_agonistico">Non agonistico</option>
@@ -707,7 +1225,238 @@ function FormSocio({
       <Campo label="Note" largo>
         <textarea className={input} rows={2} value={s.note} onChange={(e) => c('note', e.target.value)} />
       </Campo>
+
+      {s.id ? (
+        <>
+          <Sottotitolo>Esami e gradi</Sottotitolo>
+          <div className="sm:col-span-2">
+            {esami.length === 0 ? (
+              <p className="text-sm text-stone-500">Nessun esame registrato.</p>
+            ) : (
+              <ul className="divide-y divide-stone-100 rounded-lg border border-stone-200">
+                {esami.map((e) => (
+                  <li key={e.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                    <span className="w-24 shrink-0 text-xs text-stone-500">{formattaData(e.data)}</span>
+                    <span className={`flex-1 font-semibold ${e.esito === 'superato' ? 'text-stone-900' : 'text-stone-400 line-through'}`}>
+                      {e.grado}
+                      {e.disciplina ? <span className="font-normal text-stone-500"> · {e.disciplina}</span> : null}
+                    </span>
+                    <button type="button" className={btnPiccolo} onClick={() => setEsame(e)}>
+                      Modifica
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button type="button" className={`${btnPiccolo} mt-2`} onClick={() => setEsame(esameVuoto(s))}>
+              + Aggiungi esame
+            </button>
+          </div>
+        </>
+      ) : null}
     </Modale>
+  )
+}
+
+function ListaDiscipline({ dati }: { dati: Dati }) {
+  const tutte = new Set([...dati.soci.map((s) => s.disciplina), ...dati.esami.map((e) => e.disciplina)].filter(Boolean) as string[])
+  return (
+    <datalist id="discipline">
+      {[...tutte, 'Karate', 'Judo', 'Ju-jitsu', 'Aikido', 'Taekwondo', 'Kung fu', 'Kickboxing', 'Krav maga'].map((d) => (
+        <option key={d} value={d} />
+      ))}
+    </datalist>
+  )
+}
+
+// ---------- Esami e gradi ----------
+
+const GRADI_COMUNI = [
+  'Cintura bianca',
+  'Cintura gialla',
+  'Cintura arancione',
+  'Cintura verde',
+  'Cintura blu',
+  'Cintura marrone',
+  'Cintura nera',
+  '1° Dan',
+  '2° Dan',
+  '3° Dan',
+  '4° Dan',
+  '5° Dan',
+]
+
+const esameVuoto = (s?: Socio): Esame => ({
+  id: '',
+  socioId: s?.id ?? '',
+  data: oggiISO(),
+  disciplina: s?.disciplina ?? '',
+  grado: '',
+  esito: 'superato',
+  esaminatore: '',
+  note: '',
+})
+
+function FormEsame({
+  iniziale,
+  dati,
+  onChiudi,
+  onSalva,
+  onElimina,
+}: {
+  iniziale: Esame
+  dati: Dati
+  onChiudi: () => void
+  onSalva: (e: Esame) => void
+  onElimina?: () => void
+}) {
+  const [e, set] = useState(iniziale)
+  const u = <K extends keyof Esame>(k: K, v: Esame[K]) => set((p) => ({ ...p, [k]: v }))
+  const gradi = [...new Set([...dati.esami.map((x) => x.grado), ...GRADI_COMUNI])]
+  const soci = [...dati.soci].sort((a, b) => Number(attivo(b)) - Number(attivo(a)) || a.cognome.localeCompare(b.cognome))
+  return (
+    <Modale titolo={iniziale.id ? 'Modifica esame' : 'Nuovo esame'} onChiudi={onChiudi} onSalva={() => onSalva(e)} onElimina={onElimina} firma={iniziale}>
+      <Campo label="Allievo" largo>
+        <select
+          className={input}
+          required
+          value={e.socioId}
+          onChange={(ev) => {
+            const s = dati.soci.find((x) => x.id === ev.target.value)
+            set((p) => ({ ...p, socioId: ev.target.value, disciplina: p.disciplina || s?.disciplina || '' }))
+          }}
+        >
+          <option value="">— scegli —</option>
+          {soci.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.cognome} {s.nome}
+              {attivo(s) ? '' : ' (cessato)'}
+            </option>
+          ))}
+        </select>
+      </Campo>
+      <Campo label="Data esame">
+        <input className={input} required type="date" value={e.data} onChange={(ev) => u('data', ev.target.value)} />
+      </Campo>
+      <Campo label="Disciplina">
+        <input className={input} list="discipline" value={e.disciplina} onChange={(ev) => u('disciplina', ev.target.value)} />
+        <ListaDiscipline dati={dati} />
+      </Campo>
+      <Campo label="Grado / cintura">
+        <input className={input} required list="gradi" value={e.grado} onChange={(ev) => u('grado', ev.target.value)} />
+        <datalist id="gradi">
+          {gradi.map((g) => (
+            <option key={g} value={g} />
+          ))}
+        </datalist>
+      </Campo>
+      <Campo label="Esito">
+        <select className={input} value={e.esito} onChange={(ev) => u('esito', ev.target.value as Esame['esito'])}>
+          <option value="superato">Superato</option>
+          <option value="non_superato">Non superato</option>
+        </select>
+      </Campo>
+      <Campo label="Esaminatore / commissione" largo>
+        <input className={input} value={e.esaminatore} onChange={(ev) => u('esaminatore', ev.target.value)} />
+      </Campo>
+      <Campo label="Note" largo>
+        <textarea className={input} rows={2} value={e.note} onChange={(ev) => u('note', ev.target.value)} />
+      </Campo>
+    </Modale>
+  )
+}
+
+function SezioneEsami({ dati, aggiorna }: PropsSezione) {
+  const [modifica, setModifica] = useState<Esame | null>(null)
+  const [importa, setImporta] = useState(false)
+  const [cerca, setCerca] = useState('')
+  const [disciplina, setDisciplina] = useState('')
+  const perId = new Map(dati.soci.map((s) => [s.id, s]))
+  const discipline = [...new Set(dati.esami.map((e) => e.disciplina).filter(Boolean))].sort()
+  const lista = dati.esami
+    .filter((e) => !disciplina || e.disciplina === disciplina)
+    .filter((e) => {
+      const s = perId.get(e.socioId)
+      return `${s ? nomeCompleto(s) : ''} ${s?.cognome ?? ''} ${e.grado}`.toLowerCase().includes(cerca.toLowerCase())
+    })
+    .sort((a, b) => b.data.localeCompare(a.data))
+  const quest = dati.esami.filter((e) => e.data.startsWith(String(new Date().getFullYear())) && e.esito === 'superato').length
+
+  const salva = (e: Esame) => {
+    aggiorna((d) => ({ ...d, esami: e.id ? d.esami.map((x) => (x.id === e.id ? e : x)) : [...d.esami, { ...e, id: nuovoId() }] }))
+    setModifica(null)
+  }
+
+  return (
+    <div>
+      <Barra>
+        <input className={`${inputBase} w-full max-w-xs`} placeholder="Cerca allievo o grado…" value={cerca} onChange={(e) => setCerca(e.target.value)} />
+        {discipline.length > 1 ? (
+          <select className={select} value={disciplina} onChange={(e) => setDisciplina(e.target.value)}>
+            <option value="">Tutte le discipline</option>
+            {discipline.map((d) => (
+              <option key={d}>{d}</option>
+            ))}
+          </select>
+        ) : null}
+        <span className="text-sm text-stone-600">
+          {dati.esami.length} esami registrati · {quest} superati quest&apos;anno
+        </span>
+        <div className="ml-auto flex gap-2">
+          <button className={btnSecondario} onClick={() => setImporta(true)}>
+            ⬆️ Importa da Excel
+          </button>
+          <button className={btnPrimario} onClick={() => setModifica(esameVuoto())} disabled={dati.soci.length === 0}>
+            + Nuovo esame
+          </button>
+        </div>
+      </Barra>
+      {lista.length === 0 ? (
+        <Vuoto testo="Nessun esame registrato. Puoi importare lo storico degli esami da un file Excel." />
+      ) : (
+        <Tabella intestazioni={['Data', 'Allievo', 'Grado', 'Esito', 'Esaminatore', '']}>
+          {lista.map((e) => {
+            const s = perId.get(e.socioId)
+            return (
+              <tr key={e.id} className="hover:bg-stone-50">
+                <td className="px-4 py-3 text-stone-600">{formattaData(e.data)}</td>
+                <td className="px-4 py-3">
+                  <p className="font-semibold text-stone-900">{s ? `${s.cognome} ${s.nome}` : 'Socio eliminato'}</p>
+                  {s && !attivo(s) ? <p className="text-xs text-stone-500">cessato</p> : null}
+                </td>
+                <td className="px-4 py-3">
+                  <p className="font-semibold text-stone-900">{e.grado}</p>
+                  {e.disciplina ? <p className="text-xs text-stone-500">{e.disciplina}</p> : null}
+                </td>
+                <td className="px-4 py-3">
+                  {e.esito === 'superato' ? (
+                    <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-emerald-800">Superato</span>
+                  ) : (
+                    <span className="rounded bg-red-50 px-1.5 py-0.5 text-xs font-semibold text-red-800">Non superato</span>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-stone-600">{e.esaminatore}</td>
+                <td className="px-4 py-3 text-right">
+                  <button className={btnPiccolo} onClick={() => setModifica(e)}>
+                    Modifica
+                  </button>
+                </td>
+              </tr>
+            )
+          })}
+        </Tabella>
+      )}
+      {modifica ? (
+        <FormEsame
+          iniziale={modifica}
+          dati={dati}
+          onChiudi={() => setModifica(null)}
+          onSalva={salva}
+          onElimina={modifica.id ? () => (aggiorna((d) => ({ ...d, esami: d.esami.filter((x) => x.id !== modifica.id) })), setModifica(null)) : undefined}
+        />
+      ) : null}
+      {importa ? <Importazione dati={dati} aggiorna={aggiorna} onChiudi={() => setImporta(false)} /> : null}
+    </div>
   )
 }
 
@@ -842,6 +1591,7 @@ const movimentoVuoto = (): Movimento => ({
 
 function SezioneMovimenti({ dati, aggiorna }: PropsSezione) {
   const [modifica, setModifica] = useState<Movimento | null>(null)
+  const [importa, setImporta] = useState(false)
   const [filtro, setFiltro] = useState<'tutti' | 'entrata' | 'uscita' | 'da_pagare'>('tutti')
   const anni = Array.from(new Set(dati.movimenti.map((m) => m.data.slice(0, 4)))).sort().reverse()
   const [anno, setAnno] = useState<string>(new Date().getFullYear().toString())
@@ -913,14 +1663,17 @@ function SezioneMovimenti({ dati, aggiorna }: PropsSezione) {
                 scaricaFile(
                   `prima-nota-${anno}.csv`,
                   generaCSV(
-                    ['Data', 'Tipo', 'Stato', 'Categoria', 'Descrizione', 'Controparte', 'Metodo', 'Importo'],
-                    lista.map((m) => [m.data, m.tipo, m.stato === 'pagato' ? 'pagato' : 'da pagare', m.categoria, m.descrizione, m.controparte, m.metodo, m.tipo === 'uscita' ? -m.importo : m.importo]),
+                    ['Data', 'Tipo', 'Stato', 'Categoria', 'Descrizione', 'Controparte', 'Metodo', 'N. ricevuta', 'Importo'],
+                    lista.map((m) => [m.data, m.tipo, m.stato === 'pagato' ? 'pagato' : 'da pagare', m.categoria, m.descrizione, m.controparte, m.metodo, m.ricevuta ?? '', m.tipo === 'uscita' ? -m.importo : m.importo]),
                   ),
                   'text/csv',
                 )
               }
             >
               Esporta prima nota
+            </button>
+            <button className={btnSecondario} onClick={() => setImporta(true)}>
+              ⬆️ Importa estratto conto
             </button>
             <button className={btnPrimario} onClick={() => setModifica(movimentoVuoto())}>
               + Nuovo movimento
@@ -940,6 +1693,7 @@ function SezioneMovimenti({ dati, aggiorna }: PropsSezione) {
                   <p className="font-semibold text-stone-900">{m.descrizione}</p>
                   <p className="text-xs text-stone-500">
                     {m.controparte}
+                    {m.ricevuta ? <span className="ml-1 text-stone-400">· ric. {m.ricevuta}</span> : null}
                     {m.stato === 'da_pagare' ? (
                       <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
                         {m.tipo === 'entrata' ? 'da incassare' : 'da pagare'}
@@ -997,6 +1751,7 @@ function SezioneMovimenti({ dati, aggiorna }: PropsSezione) {
           onElimina={modifica.id ? () => (aggiorna((d) => ({ ...d, movimenti: d.movimenti.filter((x) => x.id !== modifica.id) })), setModifica(null)) : undefined}
         />
       ) : null}
+      {importa ? <ImportaMovimenti dati={dati} aggiorna={aggiorna} onChiudi={() => setImporta(false)} /> : null}
     </div>
   )
 }
@@ -1068,8 +1823,11 @@ function FormMovimento({
           ))}
         </select>
       </Campo>
-      <Campo label={m.tipo === 'entrata' ? 'Da chi' : 'A chi'} largo>
+      <Campo label={m.tipo === 'entrata' ? 'Da chi' : 'A chi'}>
         <input className={input} value={m.controparte} onChange={(e) => u('controparte', e.target.value)} />
+      </Campo>
+      <Campo label="N. ricevuta (contanti)">
+        <input className={input} value={m.ricevuta ?? ''} onChange={(e) => u('ricevuta', e.target.value)} />
       </Campo>
     </Modale>
   )
@@ -1280,6 +2038,133 @@ function SezioneAccount({ api }: { api: string }) {
   )
 }
 
+function SezionePromemoria({ dati, setDati, api }: { dati: Dati; setDati: (d: Dati) => void; api: string }) {
+  const imp = dati.impostazioni
+  const regole = imp.promemoria ?? PROMEMORIA_PREDEFINITI
+  const [stato, setStato] = useState<{ email: boolean; mittente: string; inviati: { il: string; a: string; oggetto: string }[] } | null>(null)
+  const [prova, setProva] = useState('')
+  const [esito, setEsito] = useState('')
+  const set = (p: Partial<typeof imp>) => setDati({ ...dati, impostazioni: { ...imp, ...p } })
+  const setRegola = (id: string, p: Partial<RegolaPromemoria>) => set({ promemoria: regole.map((r) => (r.id === id ? { ...r, ...p } : r)) })
+
+  useEffect(() => {
+    chiamaApi<NonNullable<typeof stato>>(api, 'statoPromemoria')
+      .then(setStato)
+      .catch(() => setStato(null))
+  }, [api])
+
+  const inviaProva = async () => {
+    setEsito('')
+    try {
+      await chiamaApi(api, 'provaPromemoria', { email: prova, regola: regole[0] })
+      setEsito('✓ Email di prova inviata: controlla la casella (anche lo spam).')
+    } catch (e) {
+      setEsito((e as Error).message)
+    }
+  }
+
+  return (
+    <section className="rounded-xl border border-stone-200 bg-white p-5">
+      <h2 className="mb-1 font-bold text-stone-900">Promemoria automatici del certificato medico</h2>
+      <p className="mb-4 text-sm text-stone-600">
+        Il server invia da solo un&apos;email al socio (o al genitore, per i minorenni) prima della scadenza del certificato. Un promemoria per ogni regola, una sola volta per
+        ogni scadenza. Segnaposto: {'{nome} {cognome} {data} {giorni} {associazione}'}.
+      </p>
+      {stato && !stato.email ? (
+        <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          ⚠️ Per inviare le email bisogna indicare l&apos;indirizzo del mittente in <b>config.php</b> (MITTENTE_EMAIL), ad esempio una casella del vostro dominio.
+        </p>
+      ) : null}
+      <label className="mb-4 flex items-center gap-2 text-sm font-semibold text-stone-900">
+        <input type="checkbox" checked={!!imp.promemoriaAttivi} onChange={(e) => set({ promemoriaAttivi: e.target.checked })} />
+        Invia i promemoria automaticamente
+      </label>
+      <div className="space-y-4">
+        {regole.map((r) => (
+          <div key={r.id} className="space-y-2 rounded-lg border border-stone-200 p-3">
+            <div className="flex items-center gap-2 text-sm">
+              <input
+                className={`${inputBase} w-20`}
+                type="number"
+                min={0}
+                max={120}
+                value={r.giorniPrima}
+                onChange={(e) => setRegola(r.id, { giorniPrima: Math.max(0, Number(e.target.value) || 0) })}
+              />
+              <span className="text-stone-700">giorni prima della scadenza</span>
+              <button
+                className={`${btnPiccolo} ml-auto`}
+                onClick={() => confirm('Eliminare questo promemoria?') && set({ promemoria: regole.filter((x) => x.id !== r.id) })}
+              >
+                Elimina
+              </button>
+            </div>
+            <input className={input} value={r.oggetto} onChange={(e) => setRegola(r.id, { oggetto: e.target.value })} placeholder="Oggetto" />
+            <textarea className={input} rows={5} value={r.testo} onChange={(e) => setRegola(r.id, { testo: e.target.value })} />
+          </div>
+        ))}
+        <button
+          className={btnSecondario}
+          onClick={() => set({ promemoria: [...regole, { id: nuovoId(), giorniPrima: 7, oggetto: 'Promemoria certificato medico', testo: 'Ciao {nome},\n\n…\n\n{associazione}' }] })}
+        >
+          + Aggiungi promemoria
+        </button>
+      </div>
+      <div className="mt-5 flex flex-wrap items-end gap-2 border-t border-stone-100 pt-4">
+        <Campo label="Prova: invia il primo messaggio a">
+          <input className={`${inputBase} w-72`} type="email" placeholder="la-tua@email.it" value={prova} onChange={(e) => setProva(e.target.value)} />
+        </Campo>
+        <button className={btnSecondario} disabled={!prova.includes('@')} onClick={inviaProva}>
+          Invia prova
+        </button>
+        {esito ? <span className="text-sm text-stone-700">{esito}</span> : null}
+      </div>
+      {stato?.inviati.length ? (
+        <details className="mt-4">
+          <summary className="cursor-pointer text-sm font-semibold text-stone-900">Ultimi promemoria inviati ({stato.inviati.length})</summary>
+          <ul className="mt-2 max-h-60 divide-y divide-stone-100 overflow-y-auto text-sm">
+            {stato.inviati.map((x, i) => (
+              <li key={i} className="flex gap-3 py-1.5">
+                <span className="w-36 shrink-0 text-xs text-stone-500">{formattaDataOra(x.il)}</span>
+                <span className="text-stone-700">
+                  {x.a} — {x.oggetto}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </section>
+  )
+}
+
+function SezioneModulo({ api }: { api: string }) {
+  const base = typeof window !== 'undefined' ? new URL(api, window.location.href).href.replace(/api\.php.*$/, '') : ''
+  const codice = `<iframe src="${base}modulo.html" title="Richiedi informazioni" style="width:100%;max-width:560px;height:720px;border:0" loading="lazy"></iframe>`
+  const [copiato, setCopiato] = useState(false)
+  return (
+    <section className="rounded-xl border border-stone-200 bg-white p-5">
+      <h2 className="mb-1 font-bold text-stone-900">Modulo di contatto per il sito</h2>
+      <p className="mb-3 text-sm text-stone-600">
+        Incolla questo codice nella pagina del sito dove oggi c&apos;è il modulo di HubSpot. Le richieste arrivano nella sezione Contatti.{' '}
+        <a className="font-semibold underline" href={`${base}modulo.html`} target="_blank" rel="noreferrer">
+          Vedi il modulo
+        </a>
+      </p>
+      <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-stone-900 p-3 text-xs text-stone-100">{codice}</pre>
+      <button
+        className={`${btnSecondario} mt-2`}
+        onClick={() => {
+          navigator.clipboard?.writeText(codice)
+          setCopiato(true)
+        }}
+      >
+        {copiato ? '✓ Copiato' : 'Copia codice'}
+      </button>
+    </section>
+  )
+}
+
 function SezioneImpostazioni({ dati, setDati, api }: { dati: Dati; setDati: (d: Dati) => void; api?: string }) {
   const file = useRef<HTMLInputElement>(null)
   const imp = dati.impostazioni
@@ -1333,6 +2218,8 @@ function SezioneImpostazioni({ dati, setDati, api }: { dati: Dati; setDati: (d: 
         </div>
       </section>
 
+      {api ? <SezionePromemoria dati={dati} setDati={setDati} api={api} /> : null}
+      {api ? <SezioneModulo api={api} /> : null}
       {api ? <SezioneAccount api={api} /> : null}
 
       <section className="rounded-xl border border-red-200 bg-white p-5">

@@ -17,7 +17,8 @@ Nessun database da creare.
 
    ```
    www.tuosito.it/gestionale/
-     index.html  app.js  app.css  api.php  config.php  dati/
+     index.html  app.js  app.css  api.php  config.php
+     modulo.html  modulo.js  modulo.css  dati/
    ```
 
 3. Controlla che la cartella `dati` sia **scrivibile** (permessi 755; se dà errore, 775).
@@ -28,6 +29,43 @@ Nessun database da creare.
 
 Fatto. Da quel momento il primo avvio è disattivato e si entra solo con utente e password.
 Ognuno può cambiare la propria password da **Impostazioni**.
+
+## Email: promemoria e avvisi (facoltativo ma consigliato)
+
+In `config.php` compila:
+
+- `MITTENTE_EMAIL`: una casella del vostro dominio Aruba (es. `segreteria@tuosito.it`), da cui partono le email;
+- `NOTIFICA_EMAIL`: dove ricevere l'avviso quando qualcuno compila il modulo sul sito;
+- `URL_PRIVACY`: l'indirizzo della vostra informativa privacy (compare nel modulo).
+
+Poi, nel gestionale, **Impostazioni → Promemoria automatici**: attiva l'invio, controlla i testi
+(già pronti: 30 giorni prima "il certificato scade", 15 giorni prima "hai portato il certificato?")
+e usa **Invia prova** per verificare che le email arrivino.
+
+I promemoria partono una volta al giorno, la prima volta che qualcuno apre il gestionale.
+Per farli partire anche nei giorni in cui nessuno lo apre, scrivi un codice in `CODICE_CRON` e
+crea su un servizio gratuito come cron-job.org una chiamata giornaliera a
+`https://www.tuosito.it/gestionale/api.php?azione=cron&codice=IL-TUO-CODICE`.
+
+## Modulo di contatto sul sito
+
+In **Impostazioni → Modulo di contatto** trovi il codice da incollare nella pagina del sito al posto
+del modulo HubSpot. Chiede corso (Junior/Adulti), nome, cellulare ed email; le richieste arrivano nella
+sezione **Contatti**, da dove le scrivi su WhatsApp con un clic e le trasformi in soci.
+Ha protezioni anti-spam (campo trappola, limite di 5 invii l'ora per indirizzo).
+
+## Importare l'Excel dei soci e lo storico esami
+
+**Libro soci → Importa da Excel**. Le colonne si riconoscono da sole dalle intestazioni; i file con più
+fogli (es. Junior e Adulti) si importano insieme. Vale sia "una riga per esame" sia "una riga per
+allievo con una colonna per cintura". Prima di confermare vedi un'anteprima; reimportare lo stesso
+file non crea doppioni.
+
+## Estratti conto
+
+**Bilancio → Importa estratto conto** (Excel o CSV dall'home banking). I versamenti di contanti
+e i movimenti già presenti sono esclusi in automatico. Se hai solo il PDF, mandalo a Claude in chat:
+te lo converte in un file da importare.
 
 ## Come funziona
 
@@ -41,7 +79,9 @@ Ognuno può cambiare la propria password da **Impostazioni**.
 
 ## Aggiornare il programma
 
-Ricarica via FTP solo `index.html`, `app.js`, `app.css` e `api.php`.
+Ricarica via FTP `index.html`, `app.js`, `app.css`, `api.php` e i tre file `modulo.*`.
+Se il tuo `config.php` è di una versione precedente, aggiungi a mano le nuove voci 6-9 (la sezione
+"Email") copiandole dal nuovo `config.php`: senza, il gestionale funziona ma non invia email.
 **Non sovrascrivere** la cartella `dati/` né il tuo `config.php`.
 
 Per gli sviluppatori: i file `app.js` e `app.css` si rigenerano con `npm run build:gestionale`

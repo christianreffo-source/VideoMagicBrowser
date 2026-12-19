@@ -4,6 +4,10 @@
 declare(strict_types=1);
 
 require __DIR__ . '/config.php';
+date_default_timezone_set('Europe/Rome');
+foreach (['MITTENTE_EMAIL' => '', 'MITTENTE_NOME' => 'Segreteria', 'NOTIFICA_EMAIL' => '', 'URL_PRIVACY' => '', 'CODICE_CRON' => ''] as $k => $v) {
+    if (!defined($k)) define($k, $v); // config.php di una versione precedente
+}
 
 const GUARDIA = "<?php exit; ?>\n"; // impedisce di scaricare i file dati dal browser
 const MAX_TENTATIVI_UTENTE = 5; // per nome utente
@@ -82,7 +86,7 @@ function archivio_vuoto(): array
         'versione' => 0,
         'dati' => [
             'versione' => 1,
-            'soci' => [], 'corsi' => [], 'movimenti' => [], 'adempimenti' => [],
+            'soci' => [], 'corsi' => [], 'movimenti' => [], 'adempimenti' => [], 'esami' => [], 'contatti' => [],
             'impostazioni' => ['nomeAssociazione' => 'La mia associazione', 'giorniPreavviso' => 30],
         ],
     ];
@@ -162,7 +166,7 @@ if ($metodo === 'POST') {
     if (!is_array($corpo)) rispondi(400, ['errore' => 'Richiesta non valida']);
 }
 
-$solo_post = ['installa', 'entra', 'esci', 'salva', 'password'];
+$solo_post = ['installa', 'entra', 'esci', 'salva', 'password', 'contatto', 'provaPromemoria'];
 if (in_array($azione, $solo_post, true) && $metodo !== 'POST') rispondi(405, ['errore' => 'Metodo non consentito']);
 
 switch ($azione) {
@@ -242,11 +246,87 @@ switch ($azione) {
 
     case 'carica':
         richiedi_utente();
+        promemoria_del_giorno();
         rispondi(200, leggi('archivio', archivio_vuoto()));
 
     case 'versione':
         richiedi_utente();
+        promemoria_del_giorno();
         rispondi(200, ['versione' => leggi('archivio', archivio_vuoto())['versione']]);
+
+    case 'cron':
+        if (CODICE_CRON === '' || !hash_equals(CODICE_CRON, (string) ($_GET['codice'] ?? ''))) rispondi(403, ['errore' => 'Codice errato']);
+        rispondi(200, ['inviati' => promemoria_del_giorno()]);
+
+    case 'statoPromemoria':
+        richiedi_utente();
+        rispondi(200, [
+            'email' => MITTENTE_EMAIL !== '',
+            'mittente' => MITTENTE_EMAIL,
+            'inviati' => array_reverse(array_slice(leggi('promemoria-registro', []), -200)),
+        ]);
+
+    case 'provaPromemoria':
+        $u = richiedi_utente();
+        if (MITTENTE_EMAIL === '') rispondi(400, ['errore' => 'Indica prima MITTENTE_EMAIL in config.php']);
+        $a = trim((string) ($corpo['email'] ?? ''));
+        if (!filter_var($a, FILTER_VALIDATE_EMAIL)) rispondi(400, ['errore' => 'Indirizzo email non valido']);
+        $r = is_array($corpo['regola'] ?? null) ? $corpo['regola'] : [];
+        $dati = leggi('archivio', archivio_vuoto())['dati'];
+        $valori = ['nome' => $u['nome'], 'cognome' => '', 'data' => date('d/m/Y', strtotime('+30 days')), 'giorni' => '30', 'associazione' => $dati['impostazioni']['nomeAssociazione'] ?? ''];
+        $ok = invia_email($a, '[PROVA] ' . sostituisci((string) ($r['oggetto'] ?? 'Prova'), $valori), sostituisci((string) ($r['testo'] ?? 'Prova'), $valori));
+        if (!$ok) rispondi(500, ['errore' => 'Il server non è riuscito a inviare l\'email: verifica MITTENTE_EMAIL']);
+        rispondi(200, ['ok' => true]);
+
+    // ---------- Modulo di contatto pubblico (per il sito) ----------
+
+    case 'infoModulo':
+        $dati = leggi('archivio', archivio_vuoto())['dati'];
+        rispondi(200, ['associazione' => $dati['impostazioni']['nomeAssociazione'] ?? '', 'privacy' => URL_PRIVACY]);
+
+    case 'contatto':
+        // Trappole anti-spam: campo nascosto compilato o invio troppo veloce.
+        if (trim((string) ($corpo['sito'] ?? '')) !== '' || (int) ($corpo['ms'] ?? 0) < 2500) rispondi(200, ['ok' => true]);
+        $campo = function (string $k, int $max) use ($corpo): string {
+            return mb_substr(trim(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', (string) ($corpo[$k] ?? ''))), 0, $max);
+        };
+        $nome = $campo('nome', 60);
+        $cognome = $campo('cognome', 60);
+        $email = strtolower($campo('email', 120));
+        $telefono = preg_replace('/[^\d+ ]/', '', $campo('telefono', 30));
+        $corso = in_array($corpo['corso'] ?? '', ['junior', 'adulti'], true) ? $corpo['corso'] : '';
+        $messaggio = $campo('messaggio', 1500);
+        if ($nome === '') rispondi(400, ['errore' => 'Indica il tuo nome']);
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) rispondi(400, ['errore' => 'Indirizzo email non valido']);
+        if (strlen(preg_replace('/\D/', '', $telefono)) < 8) rispondi(400, ['errore' => 'Indica un numero di cellulare valido']);
+        if ($corso === '') rispondi(400, ['errore' => 'Scegli il corso che ti interessa']);
+        if (($corpo['consenso'] ?? false) !== true) rispondi(400, ['errore' => 'Serve il consenso al trattamento dei dati']);
+
+        blocca();
+        $ip = hash('sha256', $_SERVER['REMOTE_ADDR'] ?? '?'); // non salviamo l'IP in chiaro
+        $limiti = array_filter(leggi('limiti-modulo', []), fn($t) => time() - $t[1] < 3600);
+        if (count(array_filter($limiti, fn($t) => $t[0] === $ip)) >= 5) rispondi(429, ['errore' => 'Troppe richieste: riprova più tardi']);
+        $limiti[] = [$ip, time()];
+        scrivi('limiti-modulo', array_values($limiti));
+
+        $archivio = leggi('archivio', archivio_vuoto());
+        $archivio['dati']['contatti'][] = [
+            'id' => bin2hex(random_bytes(8)),
+            'data' => gmdate('Y-m-d\TH:i:s\Z'),
+            'nome' => $nome, 'cognome' => $cognome, 'email' => $email, 'telefono' => $telefono,
+            'corso' => $corso, 'messaggio' => $messaggio, 'stato' => 'nuovo', 'note' => '', 'origine' => 'modulo',
+            'consenso' => gmdate('Y-m-d\TH:i:s\Z'),
+            '_da' => 'Modulo sito', '_il' => adesso(),
+        ];
+        $archivio['versione']++;
+        scrivi('archivio', $archivio);
+        registra([['il' => adesso(), 'da' => 'Modulo sito', 'azione' => "Nuova richiesta: $nome $cognome (" . ($corso === 'junior' ? 'Junior' : 'Adulti') . ')']]);
+        if (NOTIFICA_EMAIL !== '' && MITTENTE_EMAIL !== '') {
+            foreach (array_filter(array_map('trim', explode(',', NOTIFICA_EMAIL))) as $dest) {
+                invia_email($dest, "Nuova richiesta dal sito: $nome $cognome", "Nome: $nome $cognome\nCorso: " . ($corso === 'junior' ? 'Junior' : 'Adulti') . "\nCellulare: $telefono\nEmail: $email\n\n$messaggio\n\nLa trovi nel gestionale, sezione Contatti.", $email);
+            }
+        }
+        rispondi(200, ['ok' => true]);
 
     case 'registro':
         richiedi_utente();
@@ -301,7 +381,7 @@ switch ($azione) {
 // (il timbro lo mette il server, non il browser) e prepara le voci del registro.
 function applica_modifiche(array $vecchi, array $nuovi, string $chi): array
 {
-    $nomi = ['soci' => 'socio', 'corsi' => 'corso', 'movimenti' => 'movimento', 'adempimenti' => 'adempimento'];
+    $nomi = ['soci' => 'socio', 'corsi' => 'corso', 'movimenti' => 'movimento', 'adempimenti' => 'adempimento', 'esami' => 'esame', 'contatti' => 'contatto'];
     $ora = adesso();
     $voci = [];
     $risultato = ['versione' => 1];
@@ -353,8 +433,91 @@ function etichetta(string $chiave, array $x): string
     switch ($chiave) {
         case 'soci': $s = trim($t($x['nome'] ?? '') . ' ' . $t($x['cognome'] ?? '')); break;
         case 'corsi': $s = $t($x['titolo'] ?? '') . ' – ' . $t($x['partecipante'] ?? ''); break;
+        case 'contatti': $s = trim($t($x['nome'] ?? '') . ' ' . $t($x['cognome'] ?? '')); break;
+        case 'esami': $s = $t($x['grado'] ?? '') . ' del ' . $t($x['data'] ?? ''); break;
         case 'movimenti': $s = $t($x['descrizione'] ?? '') . ' (' . number_format((float) ($x['importo'] ?? 0), 2, ',', '.') . ' €)'; break;
         default: $s = $t($x['titolo'] ?? '');
     }
     return mb_substr($s, 0, 120);
+}
+
+// ---------- Email ----------
+
+function sostituisci(string $testo, array $valori): string
+{
+    foreach ($valori as $k => $v) $testo = str_replace('{' . $k . '}', (string) $v, $testo);
+    return $testo;
+}
+
+function invia_email(string $a, string $oggetto, string $testo, string $rispondi_a = ''): bool
+{
+    if (MITTENTE_EMAIL === '' || !filter_var($a, FILTER_VALIDATE_EMAIL)) return false;
+    $pulisci = fn(string $x): string => trim(str_replace(["\r", "\n"], ' ', $x));
+    $intestazioni = [
+        'From: ' . mb_encode_mimeheader($pulisci(MITTENTE_NOME), 'UTF-8') . ' <' . MITTENTE_EMAIL . '>',
+        'MIME-Version: 1.0',
+        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding: 8bit',
+    ];
+    if ($rispondi_a !== '' && filter_var($rispondi_a, FILTER_VALIDATE_EMAIL)) $intestazioni[] = 'Reply-To: ' . $rispondi_a;
+    return @mail($a, mb_encode_mimeheader($pulisci($oggetto), 'UTF-8'), str_replace("\n", "\r\n", $testo), implode("\r\n", $intestazioni), '-f' . MITTENTE_EMAIL);
+}
+
+// Promemoria del certificato medico: al massimo una volta al giorno.
+// Parte quando qualcuno usa il gestionale, oppure dal link "cron".
+function promemoria_del_giorno(): int
+{
+    $oggi = date('Y-m-d');
+    $stato = leggi('promemoria-stato', ['giorno' => '']);
+    if ($stato['giorno'] === $oggi) return 0;
+    blocca();
+    $stato = leggi('promemoria-stato', ['giorno' => '']);
+    if ($stato['giorno'] === $oggi) return 0;
+    scrivi('promemoria-stato', ['giorno' => $oggi]);
+
+    $dati = leggi('archivio', archivio_vuoto())['dati'];
+    $imp = $dati['impostazioni'] ?? [];
+    if (empty($imp['promemoriaAttivi']) || MITTENTE_EMAIL === '') return 0;
+    $regole = is_array($imp['promemoria'] ?? null) ? $imp['promemoria'] : [];
+    usort($regole, fn($a, $b) => (int) $a['giorniPrima'] <=> (int) $b['giorniPrima']);
+    if (!$regole) return 0;
+
+    $fatti = leggi('promemoria-inviati', []);
+    $registro = leggi('promemoria-registro', []);
+    $inviati = 0;
+    $t_oggi = strtotime($oggi);
+    foreach ($dati['soci'] ?? [] as $s) {
+        if ($inviati >= 80) break; // non esagerare in una sola volta
+        $cessato = !empty($s['dataCessazione']) && $s['dataCessazione'] <= $oggi;
+        $scad = (string) ($s['scadenzaCertificato'] ?? '');
+        if ($cessato || ($s['tipoCertificato'] ?? '') === 'nessuno' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $scad)) continue;
+        $giorni = (int) round((strtotime($scad) - $t_oggi) / 86400);
+        if ($giorni < 0) continue;
+        // Regole già "scattate" (giorni rimasti <= giorniPrima) e non ancora inviate.
+        $dovute = array_values(array_filter($regole, fn($r) => $giorni <= (int) $r['giorniPrima'] && !isset($fatti[$s['id'] . '|' . $scad . '|' . $r['id']])));
+        if (!$dovute) continue;
+        $regola = $dovute[0]; // la più vicina alla scadenza; le precedenti si saltano
+        $valori = [
+            'nome' => $s['nome'] ?? '', 'cognome' => $s['cognome'] ?? '', 'giorni' => $giorni,
+            'data' => date('d/m/Y', strtotime($scad)), 'associazione' => $imp['nomeAssociazione'] ?? '',
+        ];
+        $email = trim((string) ($s['email'] ?? ''));
+        $ok = invia_email($email, sostituisci((string) $regola['oggetto'], $valori), sostituisci((string) $regola['testo'], $valori));
+        $registro[] = [
+            'il' => adesso(),
+            'a' => trim(($s['nome'] ?? '') . ' ' . ($s['cognome'] ?? '')) . ($email ? " <$email>" : ''),
+            'oggetto' => $ok ? sostituisci((string) $regola['oggetto'], $valori) : ($email ? '⚠️ invio non riuscito' : '⚠️ nessuna email in anagrafica'),
+        ];
+        // Se l'invio non riesce si riprova domani; senza email in anagrafica non si insiste.
+        if ($ok || $email === '') {
+            foreach ($dovute as $r) $fatti[$s['id'] . '|' . $scad . '|' . $r['id']] = $oggi;
+        }
+        if ($ok) $inviati++;
+    }
+    // Pulizia: dimentica le scadenze passate da più di un anno.
+    $limite = date('Y-m-d', strtotime('-1 year'));
+    $fatti = array_filter($fatti, fn($k) => (explode('|', $k)[1] ?? '') >= $limite, ARRAY_FILTER_USE_KEY);
+    scrivi('promemoria-inviati', $fatti);
+    scrivi('promemoria-registro', array_slice($registro, -500));
+    return $inviati;
 }
