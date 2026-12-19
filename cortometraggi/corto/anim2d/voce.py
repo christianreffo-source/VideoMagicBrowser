@@ -75,21 +75,16 @@ def sposta_tono(audio: np.ndarray, sr: int, semitoni: float) -> np.ndarray:
 
 
 def effetto_voce(audio: np.ndarray, sr: int, effetto: str) -> np.ndarray:
-    """interiore: piu' piano, lontana, con eco · sussurro: piu' piano e soffiata."""
+    """interiore: piu' piano · sussurro: piu' piano. Nessuna eco: la voce resta asciutta."""
     if not effetto:
         return audio
     x = audio.astype(np.float64)
     if effetto == "interiore":
-        coda = np.zeros(len(x) + int(0.9 * sr))
-        coda[: len(x)] += x
-        for d, g in ((0.16, 0.22), (0.32, 0.12), (0.5, 0.06)):
-            i = int(d * sr)
-            coda[i: i + len(x)] += x * g
-        return (coda * 0.8).astype(np.float32)
+        # pensiero: solo un po' piu' piano, senza eco ne' filtri, perche' le parole restino nitide
+        return (x * 0.85).astype(np.float32)
     if effetto == "sussurro":
-        rng = np.random.default_rng(1)
-        env = np.convolve(np.abs(x), np.ones(400) / 400, mode="same")
-        return (x * 0.7 + rng.standard_normal(len(x)) * env * 0.16).astype(np.float32)
+        # sussurro: piu' piano e intimo, senza fruscio aggiunto che coprirebbe le consonanti
+        return (x * 0.75).astype(np.float32)
     return audio
 
 

@@ -232,8 +232,9 @@ def colonna_sonora(seconds: float, voce: np.ndarray | None, parlato, seed: int =
         duck = np.zeros(n)
         for a, b in parlato:
             duck = np.maximum(duck, np.clip(np.minimum((t - a + 0.3) / 0.3, (b + 0.5 - t) / 0.5), 0, 1))
-        mix *= 1 - 0.45 * duck
-        v = _reverb(voce[:n].astype(np.float64), 1.2, 0.14, rng, bright=7000)
-        mix += _norm(v, 0.85)
+        mix *= 1 - 0.75 * duck
+        # voce asciutta, appena un'ombra di stanza: con piu' riverbero le parole si impastano
+        v = _reverb(voce[:n].astype(np.float64), 0.35, 0.04, rng, bright=7000)
+        mix += _norm(v, 0.9)
     mix *= np.clip(t / 0.6, 0, 1) * np.clip((seconds - t) / 1.5, 0, 1)
     return (np.tanh(mix * 1.15) / np.tanh(1.15)).astype(np.float32)

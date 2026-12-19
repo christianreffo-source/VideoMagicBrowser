@@ -33,9 +33,9 @@ DURATA = 186.0
 IMMAGINI = Path(__file__).parent / "immagini" / "tigre"
 
 # battute: M = maestro (voce piu' bassa e lenta), A = allievo, V = vecchio del villaggio
-MAESTRO = dict(tono="-2st", lentezza=1.32)
+MAESTRO = dict(lentezza=1.25)
 ALLIEVO = dict()
-VECCHIO = dict(tono="-3st", effetto="sussurro", lentezza=1.25)
+VECCHIO = dict(lentezza=1.2, volume=1.25)
 
 
 @dataclass
@@ -49,6 +49,7 @@ class Scena:
     lentezza: float = 0.0     # 0 = quella del film
     effetto: str = ""         # "" | interiore | sussurro
     volume: float = 1.0
+    parlato: str = ""         # come lo dice la voce, se diverso dal testo (per farlo capire bene)
 
 
 SCENE = [
@@ -57,25 +58,27 @@ SCENE = [
     Scena(2, 9.4, 14.4, "Non sono abbastanza forte.", 10.6, **ALLIEVO),
     Scena(3, 14.4, 23.0, "Non ti ho chiesto di essere forte. Ti ho chiesto di alzarti.", 15.6, **MAESTRO),
     # 2 · La tigre
-    Scena(4, 39.0, 46.6, "La tigre è tornata. Ha preso un altro capretto.", 40.0, **VECCHIO),
+    Scena(4, 39.0, 46.6, "La tigre è tornata. Ha preso un altro capretto.", 40.0, **VECCHIO,
+          parlato="La tìgre... è tornata. Ha preso un altro capretto."),
     Scena(5, 46.6, 52.4, "E se non fossi mai pronto?", 47.3, effetto="interiore"),
     Scena(6, 52.4, 62.0, "La paura non si aspetta che tu sia pronto. Si affronta mentre ti alleni.", 53.0, **MAESTRO),
     # 3 · L'allenamento
-    Scena(7, 77.0, 83.0, "Non diventi perfetto. Diventi costante.", 77.6, tono="-2st", lentezza=1.32,
+    Scena(7, 77.0, 83.0, "Non diventi perfetto. Diventi costante.", 77.6, lentezza=1.25,
           effetto="interiore"),
     Scena(8, 84.4, 88.4, "Ancora una volta.", 85.0, effetto="sussurro", volume=1.3),
     # 4 · Il passo
-    Scena(9, 113.4, 119.4, "È qui. È dentro di me.", 114.0, effetto="interiore"),
-    Scena(10, 122.4, 127.0, "Non scappare davanti alla tua paura.", 122.8, tono="-2st", lentezza=1.32,
+    Scena(9, 113.4, 119.4, "È qui, dentro di me.", 114.0, effetto="interiore"),
+    Scena(10, 122.4, 127.0, "Non scappare davanti alla tua paura.", 122.8, lentezza=1.25,
           effetto="interiore"),
     # 5 · La sfida
     Scena(11, 129.0, 134.0, "Non scapperò.", 129.6, **ALLIEVO),
-    Scena(12, 145.0, 152.0, "La tigre non è fuori di te. È la paura che ti ferma.", 145.6, tono="-2st",
-          lentezza=1.32, effetto="interiore"),
-    Scena(13, 152.0, 156.4, "Ho paura. Ma resto.", 152.6, lentezza=1.4),
+    Scena(12, 145.0, 152.0, "La tigre non è fuori di te. È la paura che ti ferma.", 145.6,
+          lentezza=1.32, effetto="interiore",
+          parlato="La tìgre non è fuori di te. È la paura che ti ferma."),
+    Scena(13, 152.0, 156.4, "Ho paura. Ma resto.", 152.6, lentezza=1.4, parlato="Ho paura... ma io resto."),
     # 6 · Il ritorno
     Scena(14, 168.0, 170.9, "E allora?", 168.8, **MAESTRO),
-    Scena(15, 170.9, 175.8, "Sono caduto. Mi sono rialzato.", 171.3, **ALLIEVO),
+    Scena(15, 170.9, 175.8, "Sono caduto! Mi sono rialzato.", 171.3, **ALLIEVO),
 ]
 
 TESTI = [

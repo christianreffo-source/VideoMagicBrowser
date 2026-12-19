@@ -25,7 +25,7 @@ FILM = {
     "guerrieri": dict(voce="isabella", lentezza=1.12, nome="la_barca_vuota_guerrieri"),
     "guerrieri_ia": dict(voce="isabella", lentezza=1.12, nome="la_barca_vuota_guerrieri_ia"),
     "piantine": dict(voce="isabella", lentezza=1.04, nome="le_piantine_tirate_troppo"),
-    "tigre": dict(voce="paola", lentezza=1.18, enfasi=0.6, nome="la_tigre_del_passo_jingyang"),
+    "tigre": dict(voce="paola", lentezza=1.12, enfasi=0.25, nome="la_tigre_del_passo_jingyang"),
 }
 
 
