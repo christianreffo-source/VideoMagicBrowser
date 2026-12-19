@@ -413,7 +413,7 @@ def fx_balzo(c, t):
 
 
 def fx_schivata(c, t):
-    letterbox(c, 1 - ramp(t, 144.0, 145.0), 300)
+    letterbox(c, 1 - ramp(t, 144.0, 145.0), 90)
     velocita(c, t, 0.5 * (1 - ramp(t, 142.5, 144.5)))
     nebbia(c, t, 0.22, 40, seed=42, dy=0)
 
@@ -518,7 +518,7 @@ def shots(logo: Logo):
                 sopra=fx_tigre_fumo, sfondo="16_occhi_tigre", alfa=lambda t: 0.95, solido=lambda t: 0.45),
         Spettro(138.0, 141.8, "20_balzo", Moto(1.05, 1.2, (540, 960), (540, 920), curva="lineare"), "lampo",
                 sopra=fx_balzo, sfondo="15_passo", alfa=lambda t: 1.0, solido=lambda t: 0.35),
-        Q(141.6, 145.2, "21_schivata", Moto(1.15, 1.0, (600, 960), (480, 960), curva="lineare"), "dissolvenza_rapida",
+        Q(141.6, 145.2, "21_schivata", Moto(1.06, 1.0, (600, 1000), (480, 960), curva="lineare"), "dissolvenza_rapida",
           filtro=_slow, sopra=fx_schivata),
         Q(145.0, 156.4, "22_resta", Moto(1.0, 1.18, (540, 1000), (540, 920)), "dissolvenza", filtro=_resta,
           sopra=fx_resta),
