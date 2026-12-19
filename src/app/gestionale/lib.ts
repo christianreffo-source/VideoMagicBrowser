@@ -1,9 +1,12 @@
 // Modello dati e utilità del gestionale scadenze dell'associazione.
 // I dati vivono nel browser (localStorage): nessun server, nessun account.
 
+// Timbro messo dal server su ogni record creato o modificato (versione online).
+export type Firma = { _da?: string; _il?: string }
+
 export type TipoCertificato = 'non_agonistico' | 'agonistico' | 'nessuno'
 
-export type Socio = {
+export type Socio = Firma & {
   id: string
   nome: string
   cognome: string
@@ -16,7 +19,7 @@ export type Socio = {
   note: string
 }
 
-export type Corso = {
+export type Corso = Firma & {
   id: string
   titolo: string // es. BLSD, Primo soccorso, Brevetto istruttore
   partecipante: string // nome della persona
@@ -29,7 +32,7 @@ export type Corso = {
 export type TipoMovimento = 'entrata' | 'uscita'
 export type StatoMovimento = 'pagato' | 'da_pagare'
 
-export type Movimento = {
+export type Movimento = Firma & {
   id: string
   tipo: TipoMovimento
   stato: StatoMovimento
@@ -43,7 +46,7 @@ export type Movimento = {
 
 export type Ricorrenza = 'nessuna' | 'mensile' | 'trimestrale' | 'annuale'
 
-export type Adempimento = {
+export type Adempimento = Firma & {
   id: string
   titolo: string // es. Rinnovo assicurazione, Bilancio RUNTS, 5x1000
   categoria: string
@@ -131,6 +134,9 @@ export const salvaDati = (dati: Dati) => {
 export const normalizza = (input: unknown): Dati => {
   const base = datiVuoti()
   if (!input || typeof input !== 'object') throw new Error('File non valido')
+  // Le copie giornaliere del server hanno la forma { versione, dati: {...} }.
+  const grezzo = input as { dati?: unknown; soci?: unknown }
+  if (!grezzo.soci && grezzo.dati && typeof grezzo.dati === 'object') return normalizza(grezzo.dati)
   const o = input as Partial<Dati>
   const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
   return {
@@ -433,4 +439,27 @@ export const datiEsempio = (): Dati => {
     ],
     impostazioni: { nomeAssociazione: 'ASD Esempio', giorniPreavviso: 30 },
   }
+}
+
+// ---------- Unione di modifiche concorrenti ----------
+
+const COLLEZIONI = ['soci', 'corsi', 'movimenti', 'adempimenti'] as const
+const uguali = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+// Unione a tre vie: applica sulla versione `server` le modifiche fatte in
+// `locale` rispetto a `base` (l'ultima versione comune). Se due persone
+// toccano record diversi non si perde nulla; sullo stesso record vince
+// l'ultima modifica.
+export const unisci = (base: Dati, locale: Dati, server: Dati): Dati => {
+  const out: Dati = { ...server }
+  for (const k of COLLEZIONI) {
+    const b = new Map<string, unknown>(base[k].map((x) => [x.id, x]))
+    const l = new Map<string, unknown>(locale[k].map((x) => [x.id, x]))
+    const r = new Map<string, unknown>(server[k].map((x) => [x.id, x]))
+    for (const id of b.keys()) if (!l.has(id)) r.delete(id)
+    for (const [id, x] of l) if (!b.has(id) || !uguali(b.get(id), x)) r.set(id, x)
+    ;(out as Record<string, unknown>)[k] = [...r.values()]
+  }
+  out.impostazioni = uguali(base.impostazioni, locale.impostazioni) ? server.impostazioni : locale.impostazioni
+  return out
 }

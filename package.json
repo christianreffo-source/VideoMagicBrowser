@@ -7,23 +7,26 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "check:types": "tsc --noEmit"
+    "check:types": "tsc --noEmit",
+    "build:gestionale": "esbuild gestionale-aruba/src/main.tsx --bundle --minify --format=iife --target=es2019 --jsx=automatic --log-override:unsupported-directive=silent --define:process.env.NODE_ENV='\"production\"' --outfile=gestionale-aruba/pubblica/app.js && tailwindcss -i gestionale-aruba/src/app.css -o gestionale-aruba/pubblica/app.css --minify"
   },
   "dependencies": {
     "@netlify/plugin-nextjs": "*",
+    "@storyblok/react": "^5.4.0",
+    "@storyblok/richtext": "^3.5.0",
     "next": "15.2.4",
     "pure-parse": "1.0.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "@storyblok/react": "^5.4.0",
-    "@storyblok/richtext": "^3.5.0"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
+    "@tailwindcss/cli": "^4.3.5",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "15.2.4",
     "tailwindcss": "^4",

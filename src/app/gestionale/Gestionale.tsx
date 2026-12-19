@@ -8,6 +8,7 @@ import {
   CATEGORIE_USCITA,
   Corso,
   Dati,
+  Firma,
   METODI,
   Movimento,
   Scadenza,
@@ -15,7 +16,6 @@ import {
   TipoScadenza,
   Urgenza,
   aggiungiMesi,
-  caricaDati,
   datiEsempio,
   datiVuoti,
   descriviGiorni,
@@ -31,11 +31,12 @@ import {
   normalizza,
   nuovoId,
   oggiISO,
-  salvaDati,
   scaricaFile,
   tutteLeScadenze,
+  unisci,
   urgenza,
 } from './lib'
+import { Archivio, ArchivioLocale, ErroreApi, Utente, VoceRegistro, chiamaApi } from './archivio'
 
 type Sezione = 'scadenzario' | 'soci' | 'corsi' | 'movimenti' | 'adempimenti' | 'impostazioni'
 
@@ -92,12 +93,14 @@ function Modale({
   onChiudi,
   onSalva,
   onElimina,
+  firma,
   children,
 }: {
   titolo: string
   onChiudi: () => void
   onSalva: () => void
   onElimina?: () => void
+  firma?: Firma
   children: ReactNode
 }) {
   useEffect(() => {
@@ -115,7 +118,10 @@ function Modale({
           onSalva()
         }}
       >
-        <h2 className="mb-4 text-lg font-bold text-stone-900">{titolo}</h2>
+        <h2 className="text-lg font-bold text-stone-900">{titolo}</h2>
+        <p className="mb-4 text-xs text-stone-500">
+          {firma?._da && firma._il ? `Ultima modifica: ${firma._da}, ${formattaDataOra(firma._il)}` : '\u00a0'}
+        </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
           {onElimina ? (
@@ -190,25 +196,113 @@ function Barra({ children }: { children: ReactNode }) {
 
 // ---------- App ----------
 
-export default function Gestionale() {
+export type PropsGestionale = {
+  archivio?: Archivio
+  utente?: Utente
+  api?: string // indirizzo di api.php (solo versione online)
+  onEsci?: () => void
+}
+
+type StatoSalvataggio = 'salvato' | 'in_corso' | 'errore'
+
+export default function Gestionale({ archivio: archivioProp, utente, api, onEsci }: PropsGestionale) {
+  const [archivio] = useState<Archivio>(() => archivioProp ?? new ArchivioLocale())
   const [dati, setDati] = useState<Dati>(datiVuoti)
   const [pronto, setPronto] = useState(false)
+  const [errore, setErrore] = useState('')
+  const [stato, setStato] = useState<StatoSalvataggio>('salvato')
   const [sezione, setSezione] = useState<Sezione>('scadenzario')
+  // L'ultima versione che sappiamo essere uguale a quella salvata.
+  const salvati = useRef<Dati | null>(null)
 
   useEffect(() => {
-    setDati(caricaDati())
-    setPronto(true)
-  }, [])
+    archivio
+      .carica()
+      .then((d) => {
+        salvati.current = d
+        setDati(d)
+        setPronto(true)
+      })
+      .catch((e: Error) => setErrore(e.message))
+  }, [archivio])
 
+  // Salvataggio automatico, poco dopo l'ultima modifica.
   useEffect(() => {
-    if (pronto) salvaDati(dati)
-  }, [dati, pronto])
+    if (!pronto || dati === salvati.current) return
+    setStato('in_corso')
+    const t = setTimeout(async () => {
+      const inviato = dati
+      try {
+        const risposta = await archivio.salva(inviato)
+        setDati((attuale) => {
+          // Se nel frattempo hai modificato altro, lo riapplichiamo sopra.
+          const nuovo = attuale === inviato ? risposta : unisci(inviato, attuale, risposta)
+          if (attuale === inviato) {
+            salvati.current = nuovo
+            setStato('salvato')
+          }
+          return nuovo
+        })
+      } catch (e) {
+        setStato('errore')
+        if (e instanceof ErroreApi && e.stato === 401) onEsci?.()
+      }
+    }, 700)
+    return () => clearTimeout(t)
+  }, [dati, pronto, archivio, onEsci])
+
+  // Versione online: ogni 30 secondi (e quando torni sulla scheda) controlla
+  // se l'altra persona ha fatto modifiche.
+  useEffect(() => {
+    if (!pronto || !archivio.remoto) return
+    const controlla = async () => {
+      try {
+        const nuovi = await archivio.novita()
+        if (!nuovi) return
+        setDati((attuale) => {
+          const base = salvati.current
+          if (!base || attuale === base) {
+            salvati.current = nuovi
+            return nuovi
+          }
+          return unisci(base, attuale, nuovi) // ci sono modifiche tue non ancora salvate
+        })
+      } catch (e) {
+        if (e instanceof ErroreApi && e.stato === 401) onEsci?.()
+      }
+    }
+    const intervallo = setInterval(controlla, 30_000)
+    const visibile = () => document.visibilityState === 'visible' && controlla()
+    document.addEventListener('visibilitychange', visibile)
+    return () => {
+      clearInterval(intervallo)
+      document.removeEventListener('visibilitychange', visibile)
+    }
+  }, [pronto, archivio, onEsci])
+
+  // Avvisa se chiudi la pagina con modifiche non ancora salvate.
+  useEffect(() => {
+    const avvisa = (e: BeforeUnloadEvent) => {
+      if (salvati.current !== dati) e.preventDefault()
+    }
+    window.addEventListener('beforeunload', avvisa)
+    return () => window.removeEventListener('beforeunload', avvisa)
+  }, [dati])
 
   const aggiorna = (f: (d: Dati) => Dati) => setDati((d) => f(d))
   const scadenze = useMemo(() => tutteLeScadenze(dati), [dati])
   const preavviso = dati.impostazioni.giorniPreavviso
   const daGestire = scadenze.filter((s) => giorniA(s.data) <= preavviso).length
 
+  if (errore)
+    return (
+      <div className="p-10 text-red-700">
+        Impossibile caricare i dati: {errore}.{' '}
+        <button className="underline" onClick={() => location.reload()}>
+          Riprova
+        </button>
+      </div>
+    )
   if (!pronto) return <div className="p-10 text-stone-500">Caricamento…</div>
 
   return (
@@ -219,14 +313,35 @@ export default function Gestionale() {
             <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Gestionale scadenze</p>
             <h1 className="text-xl font-bold text-stone-900">{dati.impostazioni.nomeAssociazione}</h1>
           </div>
-          {daGestire > 0 ? (
-            <button
-              className="rounded-full bg-red-600 px-3 py-1 text-sm font-semibold text-white"
-              onClick={() => setSezione('scadenzario')}
-            >
-              {daGestire} da gestire
-            </button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {daGestire > 0 ? (
+              <button
+                className="rounded-full bg-red-600 px-3 py-1 text-sm font-semibold text-white"
+                onClick={() => setSezione('scadenzario')}
+              >
+                {daGestire} da gestire
+              </button>
+            ) : null}
+            {archivio.remoto ? (
+              <span
+                className={`text-xs font-semibold ${stato === 'errore' ? 'text-red-700' : 'text-stone-500'}`}
+                title={stato === 'errore' ? 'Controlla la connessione: riproverò alla prossima modifica' : undefined}
+              >
+                {stato === 'salvato' ? '✓ Salvato' : stato === 'in_corso' ? 'Salvataggio…' : '⚠️ Non salvato'}
+              </span>
+            ) : null}
+            {utente ? (
+              <span className="flex items-center gap-2 text-sm text-stone-700">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-900 text-xs font-bold text-white">
+                  {utente.nome.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="hidden sm:inline">{utente.nome}</span>
+                <button className={btnPiccolo} onClick={onEsci}>
+                  Esci
+                </button>
+              </span>
+            ) : null}
+          </div>
         </div>
         <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 sm:px-6">
           {SEZIONI.map((s) => (
@@ -249,7 +364,7 @@ export default function Gestionale() {
         {sezione === 'corsi' && <SezioneCorsi dati={dati} aggiorna={aggiorna} />}
         {sezione === 'movimenti' && <SezioneMovimenti dati={dati} aggiorna={aggiorna} />}
         {sezione === 'adempimenti' && <SezioneAdempimenti dati={dati} aggiorna={aggiorna} />}
-        {sezione === 'impostazioni' && <SezioneImpostazioni dati={dati} setDati={setDati} />}
+        {sezione === 'impostazioni' && <SezioneImpostazioni dati={dati} setDati={setDati} api={archivio.remoto ? api : undefined} />}
       </main>
     </div>
   )
@@ -560,7 +675,7 @@ function FormSocio({
   const [s, set] = useState(iniziale)
   const c = <K extends keyof Socio>(k: K, v: Socio[K]) => set((p) => ({ ...p, [k]: v }))
   return (
-    <Modale titolo={iniziale.id ? 'Modifica socio' : 'Nuovo socio'} onChiudi={onChiudi} onSalva={() => onSalva(s)} onElimina={onElimina}>
+    <Modale titolo={iniziale.id ? 'Modifica socio' : 'Nuovo socio'} onChiudi={onChiudi} onSalva={() => onSalva(s)} onElimina={onElimina} firma={iniziale}>
       <Campo label="Nome">
         <input className={input} required value={s.nome} onChange={(e) => c('nome', e.target.value)} />
       </Campo>
@@ -669,7 +784,7 @@ function FormCorso({
   const [c, set] = useState(iniziale)
   const u = <K extends keyof Corso>(k: K, v: Corso[K]) => set((p) => ({ ...p, [k]: v }))
   return (
-    <Modale titolo={iniziale.id ? 'Modifica corso' : 'Nuovo corso'} onChiudi={onChiudi} onSalva={() => onSalva(c)} onElimina={onElimina}>
+    <Modale titolo={iniziale.id ? 'Modifica corso' : 'Nuovo corso'} onChiudi={onChiudi} onSalva={() => onSalva(c)} onElimina={onElimina} firma={iniziale}>
       <Campo label="Corso / brevetto" largo>
         <input className={input} required list="corsi-comuni" value={c.titolo} onChange={(e) => u('titolo', e.target.value)} />
         <datalist id="corsi-comuni">
@@ -901,7 +1016,7 @@ function FormMovimento({
   const u = <K extends keyof Movimento>(k: K, v: Movimento[K]) => set((p) => ({ ...p, [k]: v }))
   const categorie = m.tipo === 'entrata' ? CATEGORIE_ENTRATA : CATEGORIE_USCITA
   return (
-    <Modale titolo={iniziale.id ? 'Modifica movimento' : 'Nuovo movimento'} onChiudi={onChiudi} onSalva={() => onSalva(m)} onElimina={onElimina}>
+    <Modale titolo={iniziale.id ? 'Modifica movimento' : 'Nuovo movimento'} onChiudi={onChiudi} onSalva={() => onSalva(m)} onElimina={onElimina} firma={iniziale}>
       <Campo label="Tipo">
         <div className="grid grid-cols-2 gap-1 rounded-lg bg-stone-100 p-1">
           {(['entrata', 'uscita'] as const).map((t) => (
@@ -1048,7 +1163,7 @@ function FormAdempimento({
   const [a, set] = useState(iniziale)
   const u = <K extends keyof Adempimento>(k: K, v: Adempimento[K]) => set((p) => ({ ...p, [k]: v }))
   return (
-    <Modale titolo={iniziale.id ? 'Modifica adempimento' : 'Nuovo adempimento'} onChiudi={onChiudi} onSalva={() => onSalva(a)} onElimina={onElimina}>
+    <Modale titolo={iniziale.id ? 'Modifica adempimento' : 'Nuovo adempimento'} onChiudi={onChiudi} onSalva={() => onSalva(a)} onElimina={onElimina} firma={iniziale}>
       <Campo label="Adempimento" largo>
         <input className={input} required value={a.titolo} onChange={(e) => u('titolo', e.target.value)} />
       </Campo>
@@ -1084,7 +1199,88 @@ function FormAdempimento({
 
 // ---------- Impostazioni ----------
 
-function SezioneImpostazioni({ dati, setDati }: { dati: Dati; setDati: (d: Dati) => void }) {
+const formattaDataOra = (iso: string) =>
+  new Date(iso).toLocaleString('it-IT', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+function SezioneAccount({ api }: { api: string }) {
+  const [vecchia, setVecchia] = useState('')
+  const [nuova, setNuova] = useState('')
+  const [conferma, setConferma] = useState('')
+  const [messaggio, setMessaggio] = useState<{ ok: boolean; testo: string } | null>(null)
+  const [registro, setRegistro] = useState<VoceRegistro[] | null>(null)
+
+  useEffect(() => {
+    chiamaApi<{ voci: VoceRegistro[] }>(api, 'registro')
+      .then((r) => setRegistro(r.voci))
+      .catch(() => setRegistro([]))
+  }, [api])
+
+  const cambia = async () => {
+    if (nuova !== conferma) return setMessaggio({ ok: false, testo: 'Le due password nuove non coincidono.' })
+    try {
+      await chiamaApi(api, 'password', { vecchia, nuova })
+      setMessaggio({ ok: true, testo: 'Password cambiata.' })
+      setVecchia('')
+      setNuova('')
+      setConferma('')
+    } catch (e) {
+      setMessaggio({ ok: false, testo: (e as Error).message })
+    }
+  }
+
+  return (
+    <>
+      <section className="rounded-xl border border-stone-200 bg-white p-5">
+        <h2 className="mb-4 font-bold text-stone-900">La tua password</h2>
+        <form
+          className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            cambia()
+          }}
+        >
+          <Campo label="Password attuale">
+            <input className={input} type="password" autoComplete="current-password" required value={vecchia} onChange={(e) => setVecchia(e.target.value)} />
+          </Campo>
+          <Campo label="Nuova (min. 10 caratteri)">
+            <input className={input} type="password" autoComplete="new-password" required minLength={10} value={nuova} onChange={(e) => setNuova(e.target.value)} />
+          </Campo>
+          <Campo label="Ripeti la nuova">
+            <input className={input} type="password" autoComplete="new-password" required value={conferma} onChange={(e) => setConferma(e.target.value)} />
+          </Campo>
+          <div className="flex items-center gap-3 sm:col-span-3">
+            <button type="submit" className={btnPrimario}>
+              Cambia password
+            </button>
+            {messaggio ? <span className={`text-sm ${messaggio.ok ? 'text-emerald-700' : 'text-red-700'}`}>{messaggio.testo}</span> : null}
+          </div>
+        </form>
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5">
+        <h2 className="mb-1 font-bold text-stone-900">Registro attività</h2>
+        <p className="mb-4 text-sm text-stone-600">Chi ha modificato cosa, dalle più recenti.</p>
+        {registro === null ? (
+          <p className="text-sm text-stone-500">Caricamento…</p>
+        ) : registro.length === 0 ? (
+          <p className="text-sm text-stone-500">Nessuna attività registrata.</p>
+        ) : (
+          <ul className="max-h-96 divide-y divide-stone-100 overflow-y-auto text-sm">
+            {registro.map((v, i) => (
+              <li key={i} className="flex gap-3 py-2">
+                <span className="w-36 shrink-0 text-xs text-stone-500">{formattaDataOra(v.il)}</span>
+                <span className="w-24 shrink-0 font-semibold text-stone-900">{v.da}</span>
+                <span className="text-stone-700">{v.azione}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  )
+}
+
+function SezioneImpostazioni({ dati, setDati, api }: { dati: Dati; setDati: (d: Dati) => void; api?: string }) {
   const file = useRef<HTMLInputElement>(null)
   const imp = dati.impostazioni
   const setImp = (p: Partial<typeof imp>) => setDati({ ...dati, impostazioni: { ...imp, ...p } })
@@ -1122,7 +1318,9 @@ function SezioneImpostazioni({ dati, setDati }: { dati: Dati; setDati: (d: Dati)
       <section className="rounded-xl border border-stone-200 bg-white p-5">
         <h2 className="mb-1 font-bold text-stone-900">Backup dei dati</h2>
         <p className="mb-4 text-sm text-stone-600">
-          I dati sono salvati solo in questo browser. Scarica un backup regolarmente e usalo per spostarli su un altro computer.
+          {api
+            ? 'I dati sono sul server, che ne conserva anche una copia al giorno. Puoi comunque scaricare un backup da tenere sul tuo computer.'
+            : 'I dati sono salvati solo in questo browser. Scarica un backup regolarmente e usalo per spostarli su un altro computer.'}
         </p>
         <div className="flex flex-wrap gap-2">
           <button className={btnPrimario} onClick={() => scaricaFile(`backup-associazione-${oggiISO()}.json`, JSON.stringify(dati, null, 2), 'application/json')}>
@@ -1134,6 +1332,8 @@ function SezioneImpostazioni({ dati, setDati }: { dati: Dati; setDati: (d: Dati)
           <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && importa(e.target.files[0])} />
         </div>
       </section>
+
+      {api ? <SezioneAccount api={api} /> : null}
 
       <section className="rounded-xl border border-red-200 bg-white p-5">
         <h2 className="mb-4 font-bold text-red-800">Zona pericolosa</h2>
