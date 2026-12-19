@@ -1,3 +1,19 @@
+# Gestionale scadenze dell'associazione
+
+Apri **`/gestionale`** (es. `http://localhost:3000/gestionale` con `npm run dev`).
+
+- **Scadenzario**: tutte le scadenze in un'unica lista ordinata, colorata per urgenza (scaduto / entro 7 giorni / entro il preavviso).
+  Pulsanti rapidi: promemoria via **Email** o **WhatsApp** con testo già pronto, e "✓ Rinnovato +1 anno" / "Segna pagato".
+- **Soci e certificati**: certificato medico (agonistico / non agonistico) e scadenza della quota associativa.
+- **Corsi e brevetti**: BLSD, primo soccorso, brevetti istruttore… con data di rinnovo.
+- **Pagamenti**: entrate ricevute e uscite effettuate, importi da incassare o da pagare, saldo e riepilogo per categoria.
+- **Adempimenti**: assicurazione, riaffiliazione, assemblea, RUNTS… se ricorrenti, quando li segni come fatti viene creata la scadenza successiva.
+- **Esportazioni**: calendario `.ics` (Google Calendar / iPhone / Outlook, con avviso N giorni prima), CSV per Excel, backup JSON.
+
+I dati sono salvati nel browser (localStorage): usa *Impostazioni → Scarica backup* regolarmente.
+
+---
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
