@@ -22,6 +22,11 @@ import {
   esamiDi,
   eta,
   gradiAttuali,
+  ETICHETTA_GRUPPO,
+  Gruppo,
+  gruppoDi,
+  prossimoGrado,
+  scalaGradi,
   prossimoNumero,
   METODI,
   Movimento,
@@ -65,6 +70,9 @@ const SEZIONI: { id: Sezione; label: string }[] = [
   { id: 'adempimenti', label: 'Adempimenti' },
   { id: 'impostazioni', label: 'Impostazioni' },
 ]
+
+// Sezioni nascoste finché non si attivano nelle impostazioni.
+const SEZIONI_EXTRA: Sezione[] = ['corsi', 'movimenti', 'adempimenti']
 
 const ETICHETTA_TIPO: Record<TipoScadenza, string> = {
   certificato: 'Certificato medico',
@@ -362,7 +370,7 @@ export default function Gestionale({ archivio: archivioProp, utente, api, onEsci
           </div>
         </div>
         <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 sm:px-6">
-          {SEZIONI.map((s) => (
+          {SEZIONI.filter((s) => dati.impostazioni.sezioniExtra || !SEZIONI_EXTRA.includes(s.id)).map((s) => (
             <button
               key={s.id}
               onClick={() => setSezione(s.id)}
@@ -416,6 +424,7 @@ function Scadenzario({
   )
   const conta = (u: Urgenza) => scadenze.filter((s) => urgenza(s.data, preavviso) === u).length
 
+  const extra = !!dati.impostazioni.sezioniExtra
   const anno = new Date().getFullYear().toString()
   const pagati = dati.movimenti.filter((m) => m.stato === 'pagato' && m.data.startsWith(anno))
   const entrate = pagati.filter((m) => m.tipo === 'entrata').reduce((a, m) => a + m.importo, 0)
@@ -468,19 +477,25 @@ function Scadenzario({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className={`grid grid-cols-2 gap-3 ${extra ? 'lg:grid-cols-5' : 'sm:grid-cols-3'}`}>
         <Tile label="Scadute" valore={conta('scaduto')} tono="text-red-700" />
         <Tile label="Entro 7 giorni" valore={conta('imminente')} tono="text-orange-700" />
         <Tile label={`Entro ${preavviso} giorni`} valore={conta('prossimo')} tono="text-amber-700" />
-        <Tile label={`Entrate ${anno}`} valore={formattaEuro(entrate)} tono="text-emerald-700" />
-        <Tile label={`Saldo ${anno}`} valore={formattaEuro(entrate - uscite)} tono={entrate - uscite < 0 ? 'text-red-700' : 'text-stone-900'} />
+        {extra ? (
+          <>
+            <Tile label={`Entrate ${anno}`} valore={formattaEuro(entrate)} tono="text-emerald-700" />
+            <Tile label={`Saldo ${anno}`} valore={formattaEuro(entrate - uscite)} tono={entrate - uscite < 0 ? 'text-red-700' : 'text-stone-900'} />
+          </>
+        ) : null}
       </div>
 
       <div>
         <Barra>
           <select className={select} value={filtro} onChange={(e) => setFiltro(e.target.value as TipoScadenza | 'tutte')}>
             <option value="tutte">Tutte le scadenze</option>
-            {Object.entries(ETICHETTA_TIPO).map(([k, v]) => (
+            {Object.entries(ETICHETTA_TIPO)
+              .filter(([k]) => extra || k === 'certificato' || k === 'quota')
+              .map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
@@ -878,10 +893,12 @@ function SezioneSoci({ dati, aggiorna }: PropsSezione) {
   const [importa, setImporta] = useState(false)
   const [cerca, setCerca] = useState('')
   const [filtro, setFiltro] = useState<FiltroSoci>('attivi')
+  const [gruppo, setGruppo] = useState<Gruppo | ''>('')
   const preavviso = dati.impostazioni.giorniPreavviso
   const attivi = dati.soci.filter(attivo).length
   const lista = dati.soci
     .filter((s) => (filtro === 'tutti' ? true : filtro === 'attivi' ? attivo(s) : !attivo(s)))
+    .filter((s) => !gruppo || gruppoDi(s) === gruppo)
     .filter((s) =>
       `${nomeCompleto(s)} ${s.cognome} ${s.tessera} ${s.email} ${s.codiceFiscale ?? ''} ${s.numeroIscrizione ?? ''}`
         .toLowerCase()
@@ -921,6 +938,11 @@ function SezioneSoci({ dati, aggiorna }: PropsSezione) {
               </button>
             ))}
           </div>
+          <select className={select} value={gruppo} onChange={(e) => setGruppo(e.target.value as Gruppo | '')}>
+            <option value="">Junior e adulti</option>
+            <option value="junior">Solo junior</option>
+            <option value="adulti">Solo adulti</option>
+          </select>
           <input className={`${inputBase} w-full max-w-xs`} placeholder="Cerca per nome, CF, tessera…" value={cerca} onChange={(e) => setCerca(e.target.value)} />
           <div className="ml-auto flex flex-wrap gap-2">
             <button className={btnSecondario} onClick={() => setImporta(true)}>
@@ -987,8 +1009,8 @@ function SezioneSoci({ dati, aggiorna }: PropsSezione) {
                   <td className="px-4 py-3">
                     <p className="font-semibold text-stone-900">
                       {s.cognome} {s.nome}
-                      {anni != null && anni < 18 ? (
-                        <span className="ml-1.5 rounded bg-sky-100 px-1.5 py-0.5 text-[11px] font-semibold text-sky-800">junior</span>
+                      {gruppoDi(s) === 'junior' ? (
+                        <span className="ml-1.5 rounded bg-yellow-100 px-1.5 py-0.5 text-[11px] font-semibold text-yellow-800">junior</span>
                       ) : null}
                       {!attivo(s) ? (
                         <span className="ml-1.5 rounded bg-stone-200 px-1.5 py-0.5 text-[11px] font-semibold text-stone-600">cessato</span>
@@ -1011,6 +1033,9 @@ function SezioneSoci({ dati, aggiorna }: PropsSezione) {
                     ) : (
                       <span className="text-xs text-stone-400">—</span>
                     )}
+                    {attivo(s) && prossimoGrado(dati, s) ? (
+                      <p className="text-[11px] text-stone-500">Prossimo: {prossimoGrado(dati, s)}</p>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3">
                     {!attivo(s) ? (
@@ -1187,6 +1212,12 @@ function FormSocio({
       <Campo label="Data di ammissione">
         <input className={input} type="date" value={s.dataAmmissione ?? ''} onChange={(e) => c('dataAmmissione', e.target.value)} />
       </Campo>
+      <Campo label="Corso">
+        <select className={input} value={gruppoDi(s)} onChange={(e) => c('gruppo', e.target.value as Gruppo)}>
+          <option value="junior">Junior (bambini)</option>
+          <option value="adulti">Adulti</option>
+        </select>
+      </Campo>
       <Campo label="N. tessera">
         <input className={input} value={s.tessera} onChange={(e) => c('tessera', e.target.value)} />
       </Campo>
@@ -1248,7 +1279,7 @@ function FormSocio({
                 ))}
               </ul>
             )}
-            <button type="button" className={`${btnPiccolo} mt-2`} onClick={() => setEsame(esameVuoto(s))}>
+            <button type="button" className={`${btnPiccolo} mt-2`} onClick={() => setEsame(esameVuoto(s, dati))}>
               + Aggiungi esame
             </button>
           </div>
@@ -1271,27 +1302,13 @@ function ListaDiscipline({ dati }: { dati: Dati }) {
 
 // ---------- Esami e gradi ----------
 
-const GRADI_COMUNI = [
-  'Cintura bianca',
-  'Cintura gialla',
-  'Cintura arancione',
-  'Cintura verde',
-  'Cintura blu',
-  'Cintura marrone',
-  'Cintura nera',
-  '1° Dan',
-  '2° Dan',
-  '3° Dan',
-  '4° Dan',
-  '5° Dan',
-]
 
-const esameVuoto = (s?: Socio): Esame => ({
+const esameVuoto = (s?: Socio, dati?: Dati): Esame => ({
   id: '',
   socioId: s?.id ?? '',
   data: oggiISO(),
   disciplina: s?.disciplina ?? '',
-  grado: '',
+  grado: s && dati ? prossimoGrado(dati, s) : '',
   esito: 'superato',
   esaminatore: '',
   note: '',
@@ -1312,7 +1329,9 @@ function FormEsame({
 }) {
   const [e, set] = useState(iniziale)
   const u = <K extends keyof Esame>(k: K, v: Esame[K]) => set((p) => ({ ...p, [k]: v }))
-  const gradi = [...new Set([...dati.esami.map((x) => x.grado), ...GRADI_COMUNI])]
+  const allievo = dati.soci.find((x) => x.id === e.socioId)
+  const scala = allievo ? scalaGradi(dati.impostazioni, gruppoDi(allievo)) : [...scalaGradi(dati.impostazioni, 'adulti'), ...scalaGradi(dati.impostazioni, 'junior')]
+  const gradi = [...new Set([...scala, ...dati.esami.map((x) => x.grado)])]
   const soci = [...dati.soci].sort((a, b) => Number(attivo(b)) - Number(attivo(a)) || a.cognome.localeCompare(b.cognome))
   return (
     <Modale titolo={iniziale.id ? 'Modifica esame' : 'Nuovo esame'} onChiudi={onChiudi} onSalva={() => onSalva(e)} onElimina={onElimina} firma={iniziale}>
@@ -1323,7 +1342,12 @@ function FormEsame({
           value={e.socioId}
           onChange={(ev) => {
             const s = dati.soci.find((x) => x.id === ev.target.value)
-            set((p) => ({ ...p, socioId: ev.target.value, disciplina: p.disciplina || s?.disciplina || '' }))
+            set((p) => ({
+              ...p,
+              socioId: ev.target.value,
+              disciplina: p.disciplina || s?.disciplina || '',
+              grado: p.grado || (s ? prossimoGrado(dati, s) : ''),
+            }))
           }}
         >
           <option value="">— scegli —</option>
@@ -1342,13 +1366,15 @@ function FormEsame({
         <input className={input} list="discipline" value={e.disciplina} onChange={(ev) => u('disciplina', ev.target.value)} />
         <ListaDiscipline dati={dati} />
       </Campo>
-      <Campo label="Grado / cintura">
-        <input className={input} required list="gradi" value={e.grado} onChange={(ev) => u('grado', ev.target.value)} />
-        <datalist id="gradi">
+      <Campo label={allievo ? `Grado (scala ${ETICHETTA_GRUPPO[gruppoDi(allievo)].toLowerCase()})` : 'Grado'}>
+        <select className={input} required value={e.grado} onChange={(ev) => u('grado', ev.target.value)}>
+          <option value="">— scegli —</option>
           {gradi.map((g) => (
-            <option key={g} value={g} />
+            <option key={g} value={g}>
+              {g}
+            </option>
           ))}
-        </datalist>
+        </select>
       </Campo>
       <Campo label="Esito">
         <select className={input} value={e.esito} onChange={(ev) => u('esito', ev.target.value as Esame['esito'])}>
@@ -2140,13 +2166,14 @@ function SezionePromemoria({ dati, setDati, api }: { dati: Dati; setDati: (d: Da
 
 function SezioneModulo({ api }: { api: string }) {
   const base = typeof window !== 'undefined' ? new URL(api, window.location.href).href.replace(/api\.php.*$/, '') : ''
-  const codice = `<iframe src="${base}modulo.html" title="Richiedi informazioni" style="width:100%;max-width:560px;height:720px;border:0" loading="lazy"></iframe>`
+  const codice = `<iframe src="${base}modulo.html" title="Richiedi informazioni" style="width:100%;max-width:560px;height:760px;border:0" loading="lazy"></iframe>`
   const [copiato, setCopiato] = useState(false)
   return (
     <section className="rounded-xl border border-stone-200 bg-white p-5">
       <h2 className="mb-1 font-bold text-stone-900">Modulo di contatto per il sito</h2>
       <p className="mb-3 text-sm text-stone-600">
-        Incolla questo codice nella pagina del sito dove oggi c&apos;è il modulo di HubSpot. Le richieste arrivano nella sezione Contatti.{' '}
+        Incolla questo codice nella pagina del sito dove oggi c&apos;è il modulo di HubSpot. In Grav: apri la pagina, editor in modalità testo,
+        incolla e salva (se Grav lo blocca per sicurezza, guarda la guida LEGGIMI). Le richieste arrivano nella sezione Contatti.{' '}
         <a className="font-semibold underline" href={`${base}modulo.html`} target="_blank" rel="noreferrer">
           Vedi il modulo
         </a>
@@ -2198,6 +2225,36 @@ function SezioneImpostazioni({ dati, setDati, api }: { dati: Dati; setDati: (d: 
             />
           </Campo>
         </div>
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5">
+        <h2 className="mb-1 font-bold text-stone-900">Gradi</h2>
+        <p className="mb-4 text-sm text-stone-600">Un grado per riga, dal primo al più alto. Il gestionale propone il grado successivo quando registri un esame.</p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {(['junior', 'adulti'] as const).map((g) => (
+            <Campo key={g} label={g === 'junior' ? 'Junior (bambini)' : 'Adulti'}>
+              <textarea
+                className={input}
+                rows={9}
+                defaultValue={scalaGradi(imp, g).join('\n')}
+                onBlur={(e) => {
+                  const righe = e.target.value.split('\n').map((r) => r.trim()).filter(Boolean)
+                  setImp({ gradi: { ...imp.gradi, [g]: righe } })
+                }}
+              />
+            </Campo>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5">
+        <h2 className="mb-1 font-bold text-stone-900">Altre sezioni</h2>
+        <label className="flex items-start gap-3 text-sm text-stone-700">
+          <input type="checkbox" className="mt-1 h-4 w-4" checked={!!imp.sezioniExtra} onChange={(e) => setImp({ sezioniExtra: e.target.checked })} />
+          <span>
+            Mostra anche Corsi e brevetti, Bilancio e Adempimenti. Se le nascondi, i dati restano salvati ma non compaiono nello scadenzario.
+          </span>
+        </label>
       </section>
 
       <section className="rounded-xl border border-stone-200 bg-white p-5">

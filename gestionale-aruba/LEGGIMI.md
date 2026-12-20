@@ -21,6 +21,10 @@ Nessun database da creare.
      modulo.html  modulo.js  modulo.css  dati/
    ```
 
+   **Sito fatto con Grav:** la cartella `gestionale/` va accanto ai file di Grav (dove ci sono
+   `index.php`, `user/`, `system/`), non dentro `user/`. Grav lascia passare le cartelle che
+   esistono davvero, quindi `www.tuosito.it/gestionale/` apre il gestionale e non una pagina del sito.
+
 3. Controlla che la cartella `dati` sia **scrivibile** (permessi 755; se dà errore, 775).
 
 4. Apri `https://www.tuosito.it/gestionale/` (con **https**: senza non funziona, per sicurezza).
@@ -54,6 +58,19 @@ del modulo HubSpot. Chiede corso (Junior/Adulti), nome, cellulare ed email; le r
 sezione **Contatti**, da dove le scrivi su WhatsApp con un clic e le trasformi in soci.
 Ha protezioni anti-spam (campo trappola, limite di 5 invii l'ora per indirizzo).
 
+### Inserirlo in una pagina Grav
+
+Il codice è un `<iframe>`; Grav mostra l'HTML scritto dentro le pagine.
+
+- **Dal pannello di Grav (Admin):** apri la pagina, passa all'editor in modalità testo, incolla il
+  codice dove vuoi il modulo e salva. Se Grav rifiuta il salvataggio per motivi di sicurezza
+  ("potenziale XSS"), vai in **Configurazione → Sicurezza** e togli `iframe` dall'elenco dei tag
+  pericolosi, oppure usa il metodo FTP qui sotto.
+- **Via FTP:** apri il file della pagina, per esempio `user/pages/04.contatti/default.md`, incolla il
+  codice sotto l'intestazione (dopo il secondo `---`) e salva. Grav lo mostra al successivo caricamento.
+
+Togli poi il codice del vecchio modulo HubSpot dalla stessa pagina.
+
 ## Importare l'Excel dei soci e lo storico esami
 
 **Libro soci → Importa da Excel**. Le colonne si riconoscono da sole dalle intestazioni; i file con più
@@ -69,7 +86,8 @@ te lo converte in un file da importare.
 
 ## Come funziona
 
-- I dati sono salvati sul server, nella cartella `dati/`. I file iniziano con `<?php exit; ?>`:
+- I dati sono salvati sul server Aruba, nella cartella `gestionale/dati/` (file `archivio.php`, più
+  una copia al giorno, `backup-AAAA-MM-GG.php`). Non passano da Grav né da servizi esterni. I file iniziano con `<?php exit; ?>`:
   anche se qualcuno ne conoscesse l'indirizzo, dal browser riceverebbe una pagina vuota.
 - Il salvataggio è automatico. Se tu e Michela lavorate nello stesso momento, le modifiche
   vengono unite; l'altra persona le vede entro 30 secondi senza ricaricare la pagina.

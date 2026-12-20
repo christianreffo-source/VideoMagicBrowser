@@ -82,7 +82,7 @@ const SINONIMI: [Campo, string[]][] = [
   ['note', ['note', 'annotazioni', 'osservazioni']],
 ]
 
-const PAROLE_GRADO = /\b(cintura|kyu|dan|bianca|gialla|arancio|arancione|verde|blu|azzurra|viola|marrone|nera|rossa|grigia|grado)\b|\d\s*(°|o|º)?\s*(kyu|dan)/
+const PAROLE_GRADO = /\b(cintura|kyu|dan|ji|giallo|bianca|gialla|arancio|arancione|verde|blu|azzurra|viola|marrone|nera|rossa|grigia|grado)\b|\d\s*(°|o|º)?\s*(kyu|dan|ji)/
 
 export const normalizza = (t: unknown) =>
   String(t ?? '')
@@ -246,7 +246,14 @@ const siNo = (v: Cella): boolean | null => {
   return null
 }
 
-const titoloGrado = (t: string) => t.trim().replace(/\s+/g, ' ').replace(/^./, (c) => c.toUpperCase())
+// Riporta i gradi alla forma usata dal gestionale: "1° Ji", "1° Ji giallo" (junior), "Cintura nera".
+export const titoloGrado = (t: string, gruppo?: 'junior' | 'adulti') => {
+  const pulito = t.trim().replace(/\s+/g, ' ')
+  const ji = pulito.match(/(\d)\s*[°ºo]?\s*ji\b/i) ?? pulito.match(/\bji\s*(\d)/i)
+  if (ji) return `${ji[1]}° Ji${/giall/i.test(pulito) || gruppo === 'junior' ? ' giallo' : ''}`
+  if (/^(cintura )?nera$/i.test(pulito)) return 'Cintura nera'
+  return pulito.replace(/^./, (c) => c.toUpperCase())
+}
 
 // ---------- Applicazione ----------
 
@@ -279,6 +286,8 @@ export const applicaImportazione = (dati: Dati, fogli: Foglio[], mappa: Mappa): 
     const r0 = trovaIntestazione(f.righe)
     const colonne = (f.righe[r0] ?? []).map((t) => ({ campo: mappa[normalizza(t)] ?? 'ignora', titolo: String(t ?? '') }))
 
+    // Il nome del foglio dice se sono bambini o adulti.
+    const gruppoFoglio = /junior|bambin|ragazz|kids|piccol/i.test(f.nome) ? 'junior' : /adult|senior/i.test(f.nome) ? 'adulti' : undefined
     f.righe.slice(r0 + 1).forEach((riga, i) => {
       const numeroRiga = r0 + i + 2
       if (!riga.some((c) => testo(c))) return // riga vuota
@@ -289,7 +298,7 @@ export const applicaImportazione = (dati: Dati, fogli: Foglio[], mappa: Mappa): 
         if (campo === 'ignora' || cella == null || cella === '') return
         if (campo === 'colonnaGrado') {
           const data = leggiData(cella)
-          if (data) gradiColonna.push({ grado: titoloGrado(titolo), data })
+          if (data) gradiColonna.push({ grado: titoloGrado(titolo, gruppoFoglio), data })
         } else if (v[campo] == null) v[campo] = cella
       })
 
@@ -337,6 +346,7 @@ export const applicaImportazione = (dati: Dati, fogli: Foglio[], mappa: Mappa): 
       const metti = <K extends keyof Socio>(k: K, val: Socio[K] | null | undefined) => {
         if (val != null && val !== '' && (socio![k] == null || socio![k] === '')) socio![k] = val
       }
+      metti('gruppo', gruppoFoglio)
       metti('codiceFiscale', cf || undefined)
       metti('dataNascita', leggiData(v.dataNascita ?? null))
       metti('luogoNascita', testo(v.luogoNascita))
@@ -367,7 +377,7 @@ export const applicaImportazione = (dati: Dati, fogli: Foglio[], mappa: Mappa): 
       const daAggiungere = [...gradiColonna]
       if (v.grado != null && testo(v.grado)) {
         const data = leggiData(v.dataEsame ?? null)
-        if (data) daAggiungere.push({ grado: titoloGrado(testo(v.grado)), data })
+        if (data) daAggiungere.push({ grado: titoloGrado(testo(v.grado), gruppoFoglio), data })
         else riepilogo.righeScartate.push({ foglio: f.nome, riga: numeroRiga, motivo: `esame "${testo(v.grado)}" senza una data valida` })
       }
       const esito = siNo(v.esito ?? null) === false ? 'non_superato' : 'superato'

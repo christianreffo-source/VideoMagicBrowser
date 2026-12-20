@@ -27,6 +27,7 @@ export type Socio = Firma & {
   dataCessazione?: string // se valorizzata il socio non è più attivo
   motivoCessazione?: string
   disciplina?: string
+  gruppo?: Gruppo // junior (bambini) o adulti: decide la scala dei gradi
   tipoCertificato: TipoCertificato
   scadenzaCertificato: string // YYYY-MM-DD, vuoto se assente
   scadenzaQuota: string // rinnovo quota associativa
@@ -122,12 +123,20 @@ export type RegolaPromemoria = {
   testo: string // segnaposto: {nome} {cognome} {data} {giorni} {associazione}
 }
 
+export type Gruppo = 'junior' | 'adulti'
+
 export type Impostazioni = {
   nomeAssociazione: string
   giorniPreavviso: number // soglia "in scadenza"
+  sezioniExtra?: boolean // mostra anche Corsi, Bilancio e Adempimenti
+  gradi?: Partial<Record<Gruppo, string[]>> // scala dei gradi, dal primo al più alto
   promemoriaAttivi?: boolean
   promemoria?: RegolaPromemoria[]
 }
+
+const scala = (suffisso: string) => [...Array.from({ length: 7 }, (_, i) => `${i + 1}° Ji${suffisso}`), 'Cintura nera']
+export const GRADI_PREDEFINITI: Record<Gruppo, string[]> = { adulti: scala(''), junior: scala(' giallo') }
+export const ETICHETTA_GRUPPO: Record<Gruppo, string> = { junior: 'Junior', adulti: 'Adulti' }
 
 export const PROMEMORIA_PREDEFINITI: RegolaPromemoria[] = [
   {
@@ -387,7 +396,8 @@ export const tutteLeScadenze = (dati: Dati): Scadenza[] => {
       })
     }
   }
-  for (const c of dati.corsi) {
+  const extra = !!dati.impostazioni.sezioniExtra
+  for (const c of extra ? dati.corsi : []) {
     if (c.scadenza) {
       out.push({
         chiave: `corso-${c.id}`,
@@ -399,7 +409,7 @@ export const tutteLeScadenze = (dati: Dati): Scadenza[] => {
       })
     }
   }
-  for (const m of dati.movimenti) {
+  for (const m of extra ? dati.movimenti : []) {
     if (m.stato === 'da_pagare') {
       out.push({
         chiave: `mov-${m.id}`,
@@ -412,7 +422,7 @@ export const tutteLeScadenze = (dati: Dati): Scadenza[] => {
       })
     }
   }
-  for (const a of dati.adempimenti) {
+  for (const a of extra ? dati.adempimenti : []) {
     if (!a.completato) {
       out.push({
         chiave: `adem-${a.id}`,
@@ -519,6 +529,26 @@ export const scaricaFile = (nome: string, contenuto: string, tipo: string) => {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+// ---------- Gradi ----------
+
+export const scalaGradi = (imp: Impostazioni, g: Gruppo) => (imp.gradi?.[g]?.length ? imp.gradi[g]! : GRADI_PREDEFINITI[g])
+
+// Gruppo indicato nella scheda; se manca si deduce dall'età.
+export const gruppoDi = (s: Socio): Gruppo => s.gruppo ?? ((eta(s.dataNascita) ?? 99) < 14 ? 'junior' : 'adulti')
+
+// Il grado che l'allievo dovrebbe sostenere al prossimo esame.
+export const prossimoGrado = (dati: Dati, s: Socio): string => {
+  const lista = scalaGradi(dati.impostazioni, gruppoDi(s))
+  const superati = esamiDi(dati, s.id).filter((e) => e.esito === 'superato')
+  if (superati.length === 0) return lista[0] ?? ''
+  // Il grado più alto raggiunto, in qualunque scala (un junior passato agli adulti).
+  const tutti = [...scalaGradi(dati.impostazioni, 'junior'), ...scalaGradi(dati.impostazioni, 'adulti')]
+  const ultimo = [...superati].sort((a, b) => b.data.localeCompare(a.data))[0]!
+  const i = lista.indexOf(ultimo.grado)
+  if (i >= 0) return lista[i + 1] ?? ''
+  return tutti.includes(ultimo.grado) ? lista[0] ?? '' : ''
+}
+
 // ---------- Dati di esempio ----------
 
 export const datiEsempio = (): Dati => {
@@ -553,6 +583,7 @@ export const datiEsempio = (): Dati => {
     s.qualifica = i === 0 ? 'istruttore' : 'ordinario'
     s.dataAmmissione = t(-365 * (5 - i))
     s.disciplina = 'Karate'
+    s.gruppo = (eta(s.dataNascita) ?? 99) < 18 ? 'junior' : 'adulti'
     if ((eta(s.dataNascita) ?? 99) < 18) s.tutore = `Genitore di ${s.nome}`
   })
   const esame = (socio: Socio, giorni: number, grado: string, esito: EsitoEsame = 'superato'): Esame => ({
@@ -574,14 +605,14 @@ export const datiEsempio = (): Dati => {
       { id: nuovoId(), data: new Date(Date.now() - 9 * 86_400_000).toISOString(), nome: 'Chiara', cognome: 'Galli', email: 'chiara.galli@esempio.it', telefono: '3489876000', corso: 'junior', messaggio: 'Per mio figlio di 8 anni', stato: 'prova', note: 'Prova giovedì', origine: 'modulo' },
     ],
     esami: [
-      esame(g, -1500, 'Cintura marrone'),
-      esame(g, -800, '1° Dan'),
-      esame(g, -60, '2° Dan'),
-      esame(m, -400, 'Cintura gialla'),
-      esame(m, -150, 'Cintura arancione'),
-      esame(sa, -200, 'Cintura verde'),
-      esame(l, -300, 'Cintura blu'),
-      esame(l, -100, 'Cintura marrone', 'non_superato'),
+      esame(g, -1500, '6° Ji'),
+      esame(g, -800, '7° Ji'),
+      esame(g, -60, 'Cintura nera'),
+      esame(m, -400, '2° Ji giallo'),
+      esame(m, -150, '3° Ji giallo'),
+      esame(sa, -200, '4° Ji'),
+      esame(l, -300, '4° Ji giallo'),
+      esame(l, -100, '5° Ji giallo', 'non_superato'),
     ],
     corsi: [
       { id: nuovoId(), titolo: 'BLSD (defibrillatore)', partecipante: 'Luca Ferrari', ente: 'IRC', dataConseguimento: t(-700), scadenza: t(30), note: '' },
