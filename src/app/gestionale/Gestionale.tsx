@@ -72,7 +72,7 @@ const SEZIONI: { id: Sezione; label: string }[] = [
 ]
 
 // Sezioni nascoste finché non si attivano nelle impostazioni.
-const SEZIONI_EXTRA: Sezione[] = ['corsi', 'movimenti', 'adempimenti']
+const SEZIONI_EXTRA: Sezione[] = ['movimenti']
 
 const ETICHETTA_TIPO: Record<TipoScadenza, string> = {
   certificato: 'Certificato medico',
@@ -494,7 +494,7 @@ function Scadenzario({
           <select className={select} value={filtro} onChange={(e) => setFiltro(e.target.value as TipoScadenza | 'tutte')}>
             <option value="tutte">Tutte le scadenze</option>
             {Object.entries(ETICHETTA_TIPO)
-              .filter(([k]) => extra || k === 'certificato' || k === 'quota')
+              .filter(([k]) => extra || (k !== 'pagamento' && k !== 'incasso'))
               .map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
@@ -1507,7 +1507,7 @@ function SezioneCorsi({ dati, aggiorna }: PropsSezione) {
         </button>
       </Barra>
       {lista.length === 0 ? (
-        <Vuoto testo="Nessun corso registrato. Aggiungi ad esempio BLSD, primo soccorso, antincendio, brevetti istruttore." />
+        <Vuoto testo="Nessun corso registrato. Aggiungi ad esempio BLSD, tesserino tecnico, primo soccorso, antincendio, brevetti istruttore." />
       ) : (
         <Tabella intestazioni={['Corso / brevetto', 'Persona', 'Conseguito', 'Scadenza', '']}>
           {lista.map((c) => (
@@ -1563,7 +1563,7 @@ function FormCorso({
       <Campo label="Corso / brevetto" largo>
         <input className={input} required list="corsi-comuni" value={c.titolo} onChange={(e) => u('titolo', e.target.value)} />
         <datalist id="corsi-comuni">
-          {['BLSD (defibrillatore)', 'Primo soccorso', 'Antincendio', 'Brevetto istruttore', 'Allenatore', 'Arbitro / giudice', 'HACCP', 'Sicurezza sul lavoro'].map((x) => (
+          {['BLSD (defibrillatore)', 'Tesserino tecnico', 'Primo soccorso', 'Antincendio', 'Brevetto istruttore', 'Allenatore', 'Arbitro / giudice', 'HACCP', 'Sicurezza sul lavoro'].map((x) => (
             <option key={x} value={x} />
           ))}
         </datalist>
@@ -2248,11 +2248,11 @@ function SezioneImpostazioni({ dati, setDati, api }: { dati: Dati; setDati: (d: 
       </section>
 
       <section className="rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="mb-1 font-bold text-stone-900">Altre sezioni</h2>
+        <h2 className="mb-1 font-bold text-stone-900">Bilancio</h2>
         <label className="flex items-start gap-3 text-sm text-stone-700">
           <input type="checkbox" className="mt-1 h-4 w-4" checked={!!imp.sezioniExtra} onChange={(e) => setImp({ sezioniExtra: e.target.checked })} />
           <span>
-            Mostra anche Corsi e brevetti, Bilancio e Adempimenti. Se le nascondi, i dati restano salvati ma non compaiono nello scadenzario.
+            Mostra anche il Bilancio (entrate, uscite, pagamenti da fare). Se lo nascondi, i dati restano salvati ma non compaiono nello scadenzario.
           </span>
         </label>
       </section>

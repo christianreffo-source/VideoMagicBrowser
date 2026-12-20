@@ -477,16 +477,16 @@ function promemoria_del_giorno(): int
 
     $dati = leggi('archivio', archivio_vuoto())['dati'];
     $imp = $dati['impostazioni'] ?? [];
-    if (empty($imp['promemoriaAttivi']) || MITTENTE_EMAIL === '') return 0;
+    if (MITTENTE_EMAIL === '') return 0;
     $regole = is_array($imp['promemoria'] ?? null) ? $imp['promemoria'] : [];
     usort($regole, fn($a, $b) => (int) $a['giorniPrima'] <=> (int) $b['giorniPrima']);
-    if (!$regole) return 0;
+    if (empty($imp['promemoriaAttivi'])) $regole = []; // promemoria ai soci spenti
 
     $fatti = leggi('promemoria-inviati', []);
     $registro = leggi('promemoria-registro', []);
     $inviati = 0;
     $t_oggi = strtotime($oggi);
-    foreach ($dati['soci'] ?? [] as $s) {
+    foreach ($regole ? ($dati['soci'] ?? []) : [] as $s) {
         if ($inviati >= 80) break; // non esagerare in una sola volta
         $cessato = !empty($s['dataCessazione']) && $s['dataCessazione'] <= $oggi;
         $scad = (string) ($s['scadenzaCertificato'] ?? '');
@@ -514,6 +514,41 @@ function promemoria_del_giorno(): int
         }
         if ($ok) $inviati++;
     }
+    // Per la segreteria: corsi/brevetti (BLSD, tesserino tecnico…) e adempimenti in scadenza,
+    // un'email riassuntiva a NOTIFICA_EMAIL 30 e 7 giorni prima.
+    $destinatari = array_filter(array_map('trim', explode(',', NOTIFICA_EMAIL)));
+    if ($destinatari) {
+        $voci = [];
+        $chiavi = [];
+        $elementi = [];
+        foreach ($dati['corsi'] ?? [] as $c) {
+            $elementi[] = ['corso-' . ($c['id'] ?? ''), (string) ($c['scadenza'] ?? ''), trim(($c['titolo'] ?? '') . ' – ' . ($c['partecipante'] ?? ''), ' –')];
+        }
+        foreach ($dati['adempimenti'] ?? [] as $a) {
+            if (!empty($a['completato'])) continue;
+            $elementi[] = ['adem-' . ($a['id'] ?? ''), (string) ($a['data'] ?? ''), (string) ($a['titolo'] ?? '')];
+        }
+        foreach ($elementi as [$id, $scad, $titolo]) {
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $scad)) continue;
+            $giorni = (int) round((strtotime($scad) - $t_oggi) / 86400);
+            if ($giorni < 0) continue;
+            $soglie = array_values(array_filter([7, 30], fn($g) => $giorni <= $g && !isset($fatti["$id|$scad|seg$g"])));
+            if (!$soglie) continue;
+            $voci[] = '- ' . $titolo . ': scade il ' . date('d/m/Y', strtotime($scad)) . ($giorni === 0 ? ' (oggi)' : " (tra $giorni giorni)");
+            foreach ($soglie as $g) $chiavi[] = "$id|$scad|seg$g";
+            // Arrivati a 7 giorni, quella dei 30 non serve più.
+            if ($soglie[0] === 7) $chiavi[] = "$id|$scad|seg30";
+        }
+        if ($voci) {
+            $oggetto = 'Scadenze in arrivo: ' . count($voci) . (count($voci) === 1 ? ' voce' : ' voci');
+            $testo = "Ciao,\n\nqueste scadenze si avvicinano:\n\n" . implode("\n", $voci) . "\n\nLe trovi nel gestionale, nella sezione Scadenzario.\n\n" . ($imp['nomeAssociazione'] ?? '');
+            $tutti = true;
+            foreach ($destinatari as $d) $tutti = invia_email($d, $oggetto, $testo) && $tutti;
+            $registro[] = ['il' => adesso(), 'a' => implode(', ', $destinatari), 'oggetto' => $tutti ? $oggetto : '⚠️ invio non riuscito'];
+            if ($tutti) foreach ($chiavi as $k) $fatti[$k] = $oggi;
+        }
+    }
+
     // Pulizia: dimentica le scadenze passate da più di un anno.
     $limite = date('Y-m-d', strtotime('-1 year'));
     $fatti = array_filter($fatti, fn($k) => (explode('|', $k)[1] ?? '') >= $limite, ARRAY_FILTER_USE_KEY);

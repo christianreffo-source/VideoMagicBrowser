@@ -35,7 +35,8 @@ const GIORNI_BACKUP = 60;
 const MITTENTE_EMAIL = '';
 const MITTENTE_NOME = 'Segreteria';
 
-// 7) A chi avvisare quando arriva una richiesta dal modulo del sito
+// 7) A chi avvisare quando arriva una richiesta dal modulo del sito e quando si avvicina
+//    la scadenza di un corso/brevetto (BLSD, tesserino tecnico…) o di un adempimento
 //    (uno o più indirizzi separati da virgola). Vuoto = nessun avviso.
 const NOTIFICA_EMAIL = '';
 

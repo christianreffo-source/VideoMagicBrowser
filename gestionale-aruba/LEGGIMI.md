@@ -39,7 +39,8 @@ Ognuno può cambiare la propria password da **Impostazioni**.
 In `config.php` compila:
 
 - `MITTENTE_EMAIL`: una casella del vostro dominio Aruba (es. `segreteria@tuosito.it`), da cui partono le email;
-- `NOTIFICA_EMAIL`: dove ricevere l'avviso quando qualcuno compila il modulo sul sito;
+- `NOTIFICA_EMAIL`: dove ricevere l'avviso quando qualcuno compila il modulo sul sito, e il
+  promemoria 30 e 7 giorni prima che scadano corsi e brevetti (BLSD, tesserino tecnico…) o adempimenti;
 - `URL_PRIVACY`: l'indirizzo della vostra informativa privacy (compare nel modulo).
 
 Poi, nel gestionale, **Impostazioni → Promemoria automatici**: attiva l'invio, controlla i testi

@@ -128,7 +128,7 @@ export type Gruppo = 'junior' | 'adulti'
 export type Impostazioni = {
   nomeAssociazione: string
   giorniPreavviso: number // soglia "in scadenza"
-  sezioniExtra?: boolean // mostra anche Corsi, Bilancio e Adempimenti
+  sezioniExtra?: boolean // mostra anche il Bilancio
   gradi?: Partial<Record<Gruppo, string[]>> // scala dei gradi, dal primo al più alto
   promemoriaAttivi?: boolean
   promemoria?: RegolaPromemoria[]
@@ -397,7 +397,7 @@ export const tutteLeScadenze = (dati: Dati): Scadenza[] => {
     }
   }
   const extra = !!dati.impostazioni.sezioniExtra
-  for (const c of extra ? dati.corsi : []) {
+  for (const c of dati.corsi) {
     if (c.scadenza) {
       out.push({
         chiave: `corso-${c.id}`,
@@ -422,7 +422,7 @@ export const tutteLeScadenze = (dati: Dati): Scadenza[] => {
       })
     }
   }
-  for (const a of extra ? dati.adempimenti : []) {
+  for (const a of dati.adempimenti) {
     if (!a.completato) {
       out.push({
         chiave: `adem-${a.id}`,
@@ -616,6 +616,7 @@ export const datiEsempio = (): Dati => {
     ],
     corsi: [
       { id: nuovoId(), titolo: 'BLSD (defibrillatore)', partecipante: 'Luca Ferrari', ente: 'IRC', dataConseguimento: t(-700), scadenza: t(30), note: '' },
+      { id: nuovoId(), titolo: 'Tesserino tecnico', partecipante: 'Giulia Rossi', ente: 'Federazione', dataConseguimento: t(-340), scadenza: t(25), note: 'Rinnovo annuale' },
       { id: nuovoId(), titolo: 'Primo soccorso', partecipante: 'Sara Colombo', ente: 'Croce Rossa', dataConseguimento: t(-1000), scadenza: t(-3), note: '' },
       { id: nuovoId(), titolo: 'Brevetto istruttore 1° livello', partecipante: 'Giulia Rossi', ente: 'Federazione', dataConseguimento: t(-300), scadenza: t(430), note: '' },
     ],
