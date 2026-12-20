@@ -465,6 +465,17 @@ function invia_email(string $a, string $oggetto, string $testo, string $rispondi
 
 // Promemoria del certificato medico: al massimo una volta al giorno.
 // Parte quando qualcuno usa il gestionale, oppure dal link "cron".
+function promemoria_predefiniti(): array
+{
+    // Stesse regole di PROMEMORIA_PREDEFINITI in lib.ts.
+    return [
+        ['id' => 'cert-30', 'giorniPrima' => 30, 'oggetto' => 'Il tuo certificato medico scade il {data}',
+            'testo' => "Ciao {nome},\n\nti ricordiamo che il tuo certificato medico scade il {data}, tra {giorni} giorni.\nPrenota per tempo la visita, così potrai continuare ad allenarti senza interruzioni.\n\nA presto!\n{associazione}"],
+        ['id' => 'cert-25', 'giorniPrima' => 25, 'oggetto' => 'Hai portato il nuovo certificato medico?',
+            'testo' => "Ciao {nome},\n\nil tuo certificato medico scade il {data}: mancano {giorni} giorni.\nHai già portato il nuovo certificato a scuola? Se non l'hai ancora fatto, ricordati di consegnarlo alla prossima lezione.\n\nGrazie!\n{associazione}"],
+    ];
+}
+
 function promemoria_del_giorno(): int
 {
     $oggi = date('Y-m-d');
@@ -478,9 +489,10 @@ function promemoria_del_giorno(): int
     $dati = leggi('archivio', archivio_vuoto())['dati'];
     $imp = $dati['impostazioni'] ?? [];
     if (MITTENTE_EMAIL === '') return 0;
-    $regole = is_array($imp['promemoria'] ?? null) ? $imp['promemoria'] : [];
+    // Se le regole non sono mai state modificate valgono quelle predefinite (30 e 25 giorni).
+    $regole = is_array($imp['promemoria'] ?? null) ? $imp['promemoria'] : promemoria_predefiniti();
     usort($regole, fn($a, $b) => (int) $a['giorniPrima'] <=> (int) $b['giorniPrima']);
-    if (empty($imp['promemoriaAttivi'])) $regole = []; // promemoria ai soci spenti
+    if (($imp['promemoriaAttivi'] ?? true) === false) $regole = []; // promemoria ai soci spenti
 
     $fatti = leggi('promemoria-inviati', []);
     $registro = leggi('promemoria-registro', []);

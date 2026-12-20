@@ -43,8 +43,8 @@ In `config.php` compila:
   promemoria 30 e 7 giorni prima che scadano corsi e brevetti (BLSD, tesserino tecnico…) o adempimenti;
 - `URL_PRIVACY`: l'indirizzo della vostra informativa privacy (compare nel modulo).
 
-Poi, nel gestionale, **Impostazioni → Promemoria automatici**: attiva l'invio, controlla i testi
-(già pronti: 30 giorni prima "il certificato scade", 15 giorni prima "hai portato il certificato?")
+Poi, nel gestionale, **Impostazioni → Promemoria automatici**: sono già attivi (togli la spunta per fermarli); controlla i testi
+(già pronti: 30 giorni prima "il certificato scade", 25 giorni prima "hai portato il certificato?")
 e usa **Invia prova** per verificare che le email arrivino.
 
 I promemoria partono una volta al giorno, la prima volta che qualcuno apre il gestionale.

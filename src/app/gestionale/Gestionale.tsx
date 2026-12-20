@@ -2102,8 +2102,8 @@ function SezionePromemoria({ dati, setDati, api }: { dati: Dati; setDati: (d: Da
         </p>
       ) : null}
       <label className="mb-4 flex items-center gap-2 text-sm font-semibold text-stone-900">
-        <input type="checkbox" checked={!!imp.promemoriaAttivi} onChange={(e) => set({ promemoriaAttivi: e.target.checked })} />
-        Invia i promemoria automaticamente
+        <input type="checkbox" checked={imp.promemoriaAttivi !== false} onChange={(e) => set({ promemoriaAttivi: e.target.checked, promemoria: regole })} />
+        Invia i promemoria automaticamente (togli la spunta per disattivarli)
       </label>
       <div className="space-y-4">
         {regole.map((r) => (
