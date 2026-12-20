@@ -147,8 +147,8 @@ export const PROMEMORIA_PREDEFINITI: RegolaPromemoria[] = [
       'Ciao {nome},\n\nti ricordiamo che il tuo certificato medico scade il {data}, tra {giorni} giorni.\nPrenota per tempo la visita, così potrai continuare ad allenarti senza interruzioni.\n\nA presto!\n{associazione}',
   },
   {
-    id: 'cert-25',
-    giorniPrima: 25,
+    id: 'cert-15',
+    giorniPrima: 15,
     oggetto: 'Hai portato il nuovo certificato medico?',
     testo:
       'Ciao {nome},\n\nil tuo certificato medico scade il {data}: mancano {giorni} giorni.\nHai già portato il nuovo certificato a scuola? Se non l\'hai ancora fatto, ricordati di consegnarlo alla prossima lezione.\n\nGrazie!\n{associazione}',

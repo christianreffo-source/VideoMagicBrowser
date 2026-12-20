@@ -471,7 +471,7 @@ function promemoria_predefiniti(): array
     return [
         ['id' => 'cert-30', 'giorniPrima' => 30, 'oggetto' => 'Il tuo certificato medico scade il {data}',
             'testo' => "Ciao {nome},\n\nti ricordiamo che il tuo certificato medico scade il {data}, tra {giorni} giorni.\nPrenota per tempo la visita, così potrai continuare ad allenarti senza interruzioni.\n\nA presto!\n{associazione}"],
-        ['id' => 'cert-25', 'giorniPrima' => 25, 'oggetto' => 'Hai portato il nuovo certificato medico?',
+        ['id' => 'cert-15', 'giorniPrima' => 15, 'oggetto' => 'Hai portato il nuovo certificato medico?',
             'testo' => "Ciao {nome},\n\nil tuo certificato medico scade il {data}: mancano {giorni} giorni.\nHai già portato il nuovo certificato a scuola? Se non l'hai ancora fatto, ricordati di consegnarlo alla prossima lezione.\n\nGrazie!\n{associazione}"],
     ];
 }
@@ -489,7 +489,7 @@ function promemoria_del_giorno(): int
     $dati = leggi('archivio', archivio_vuoto())['dati'];
     $imp = $dati['impostazioni'] ?? [];
     if (MITTENTE_EMAIL === '') return 0;
-    // Se le regole non sono mai state modificate valgono quelle predefinite (30 e 25 giorni).
+    // Se le regole non sono mai state modificate valgono quelle predefinite (30 e 15 giorni).
     $regole = is_array($imp['promemoria'] ?? null) ? $imp['promemoria'] : promemoria_predefiniti();
     usort($regole, fn($a, $b) => (int) $a['giorniPrima'] <=> (int) $b['giorniPrima']);
     if (($imp['promemoriaAttivi'] ?? true) === false) $regole = []; // promemoria ai soci spenti
