@@ -71,7 +71,7 @@
       .catch(function (err) {
         errore.textContent = (err && err.message) || 'Invio non riuscito: riprova tra poco.'
         bottone.disabled = false
-        bottone.textContent = 'Invia richiesta'
+        bottone.textContent = 'Si comincia!'
       })
   })
 })()
