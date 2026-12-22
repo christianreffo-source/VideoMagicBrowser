@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/config.php';
 date_default_timezone_set('Europe/Rome');
-foreach (['MITTENTE_EMAIL' => '', 'MITTENTE_NOME' => 'Segreteria', 'NOTIFICA_EMAIL' => '', 'URL_PRIVACY' => '', 'CODICE_CRON' => ''] as $k => $v) {
+foreach (['MITTENTE_EMAIL' => '', 'MITTENTE_NOME' => 'Segreteria', 'NOTIFICA_EMAIL' => '', 'URL_PRIVACY' => '', 'CODICE_CRON' => '', 'MAX_RICHIESTE_GIORNO' => 30] as $k => $v) {
     if (!defined($k)) define($k, $v); // config.php di una versione precedente
 }
 
@@ -282,11 +282,21 @@ switch ($azione) {
 
     case 'infoModulo':
         $dati = leggi('archivio', archivio_vuoto())['dati'];
-        rispondi(200, ['associazione' => $dati['impostazioni']['nomeAssociazione'] ?? '', 'privacy' => URL_PRIVACY]);
+        // Gettone firmato con l'ora del server: chi invia deve aver prima aperto il modulo.
+        $ora = (string) time();
+        rispondi(200, ['associazione' => $dati['impostazioni']['nomeAssociazione'] ?? '', 'privacy' => URL_PRIVACY,
+            'gettone' => $ora . '.' . hash_hmac('sha256', $ora, segreto_modulo())]);
 
     case 'contatto':
-        // Trappole anti-spam: campo nascosto compilato o invio troppo veloce.
-        if (trim((string) ($corpo['sito'] ?? '')) !== '' || (int) ($corpo['ms'] ?? 0) < 2500) rispondi(200, ['ok' => true]);
+        // Trappola anti-spam: campo nascosto compilato.
+        if (trim((string) ($corpo['sito'] ?? '')) !== '') rispondi(200, ['ok' => true]);
+        // Il gettone deve essere firmato da noi, vecchio almeno 3 secondi e al massimo un giorno.
+        [$quando, $firma] = array_pad(explode('.', (string) ($corpo['gettone'] ?? ''), 2), 2, '');
+        $eta = time() - (int) $quando;
+        if (!hash_equals(hash_hmac('sha256', $quando, segreto_modulo()), $firma) || $eta > 86400) {
+            rispondi(400, ['errore' => 'Il modulo è scaduto: premi di nuovo Invia tra qualche secondo', 'nuovoGettone' => true]);
+        }
+        if ($eta < 3) rispondi(400, ['errore' => 'Invio troppo veloce: premi di nuovo Invia tra qualche secondo']);
         $campo = function (string $k, int $max) use ($corpo): string {
             return mb_substr(trim(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', (string) ($corpo[$k] ?? ''))), 0, $max);
         };
@@ -301,15 +311,28 @@ switch ($azione) {
         if (strlen(preg_replace('/\D/', '', $telefono)) < 8) rispondi(400, ['errore' => 'Indica un numero di cellulare valido']);
         if ($corso === '') rispondi(400, ['errore' => 'Scegli il corso che ti interessa']);
         if (($corpo['consenso'] ?? false) !== true) rispondi(400, ['errore' => 'Serve il consenso al trattamento dei dati']);
+        if (contiene_link("$nome $cognome $messaggio")) rispondi(400, ['errore' => 'Togli link e indirizzi di siti dal messaggio e riprova']);
 
         blocca();
         $ip = hash('sha256', $_SERVER['REMOTE_ADDR'] ?? '?'); // non salviamo l'IP in chiaro
-        $limiti = array_filter(leggi('limiti-modulo', []), fn($t) => time() - $t[1] < 3600);
-        if (count(array_filter($limiti, fn($t) => $t[0] === $ip)) >= 5) rispondi(429, ['errore' => 'Troppe richieste: riprova più tardi']);
-        $limiti[] = [$ip, time()];
-        scrivi('limiti-modulo', array_values($limiti));
-
         $archivio = leggi('archivio', archivio_vuoto());
+        // Doppione: stessa persona (nome e corso, con la stessa email o lo stesso cellulare) nelle ultime 24 ore.
+        // Un genitore che iscrive due figli ha nomi diversi, quindi passa.
+        $chi = fn(array $x): string => mb_strtolower(trim(($x['nome'] ?? '') . ' ' . ($x['cognome'] ?? ''))) . '|' . ($x['corso'] ?? '');
+        $numero = fn(string $t): string => substr(preg_replace('/\D/', '', $t), -9);
+        $nuovo = ['nome' => $nome, 'cognome' => $cognome, 'corso' => $corso];
+        foreach ($archivio['dati']['contatti'] ?? [] as $c) {
+            if (($c['origine'] ?? '') !== 'modulo' || time() - strtotime((string) ($c['data'] ?? '')) > 86400 || $chi($c) !== $chi($nuovo)) continue;
+            if (($c['email'] ?? '') === $email || $numero((string) ($c['telefono'] ?? '')) === $numero($telefono)) rispondi(200, ['ok' => true]);
+        }
+
+        // Limiti: 5 richieste l'ora per indirizzo e un tetto complessivo al giorno.
+        $limiti = array_values(array_filter(leggi('limiti-modulo', []), fn($t) => time() - $t[1] < 86400));
+        $stesso = array_filter($limiti, fn($t) => $t[0] === $ip && time() - $t[1] < 3600);
+        if (count($stesso) >= 5 || count($limiti) >= MAX_RICHIESTE_GIORNO) rispondi(429, ['errore' => 'Troppe richieste: riprova più tardi']);
+        $limiti[] = [$ip, time()];
+        scrivi('limiti-modulo', $limiti);
+
         $archivio['dati']['contatti'][] = [
             'id' => bin2hex(random_bytes(8)),
             'data' => gmdate('Y-m-d\TH:i:s\Z'),
@@ -442,6 +465,24 @@ function etichetta(string $chiave, array $x): string
 }
 
 // ---------- Email ----------
+
+function segreto_modulo(): string
+{
+    $s = leggi('segreto-modulo', []);
+    if (empty($s['chiave'])) {
+        blocca();
+        $s = leggi('segreto-modulo', []);
+        if (empty($s['chiave'])) scrivi('segreto-modulo', $s = ['chiave' => bin2hex(random_bytes(32))]);
+    }
+    return $s['chiave'];
+}
+
+function contiene_link(string $testo): bool
+{
+    // Gli indirizzi email sono ammessi: si tolgono prima del controllo.
+    $testo = preg_replace('/[\w.+-]+@[\w-]+(\.[\w-]+)+/u', ' ', $testo);
+    return (bool) preg_match('~https?://|www\.|<a\s|\[url|\b[a-z0-9-]{2,}\.(com|net|org|info|biz|ru|cn|xyz|top|online|site|shop|club|io|ly)\b~i', (string) $testo);
+}
 
 function sostituisci(string $testo, array $valori): string
 {

@@ -40,6 +40,9 @@ const MITTENTE_NOME = 'Segreteria';
 //    (uno o più indirizzi separati da virgola). Vuoto = nessun avviso.
 const NOTIFICA_EMAIL = '';
 
+// Anti-spam: quante richieste accettare al massimo in 24 ore dal modulo del sito.
+const MAX_RICHIESTE_GIORNO = 30;
+
 // 8) Indirizzo della vostra informativa privacy, mostrato nel modulo di contatto.
 const URL_PRIVACY = '';
 

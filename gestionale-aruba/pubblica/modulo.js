@@ -2,10 +2,18 @@
 ;(function () {
   var form = document.getElementById('modulo')
   var errore = document.getElementById('errore')
-  var aperto = Date.now()
+  var gettone = ''
 
-  fetch('api.php?azione=infoModulo', { cache: 'no-store' })
-    .then(function (r) { return r.json() })
+  function leggiInfo() {
+    return fetch('api.php?azione=infoModulo', { cache: 'no-store' })
+      .then(function (r) { return r.json() })
+      .then(function (info) {
+        gettone = info.gettone || ''
+        return info
+      })
+  }
+
+  leggiInfo()
     .then(function (info) {
       if (info.privacy) {
         var span = document.getElementById('privacy')
@@ -46,11 +54,12 @@
         messaggio: d.get('messaggio'),
         sito: d.get('sito'),
         consenso: form.consenso.checked,
-        ms: Date.now() - aperto,
+        gettone: gettone,
       }),
     })
       .then(function (r) {
         return r.json().then(function (j) {
+          if (j.nuovoGettone) leggiInfo().catch(function () {})
           if (!r.ok) throw new Error(j.errore || 'Errore')
         })
       })

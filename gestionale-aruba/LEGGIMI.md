@@ -57,7 +57,9 @@ crea su un servizio gratuito come cron-job.org una chiamata giornaliera a
 In **Impostazioni → Modulo di contatto** trovi il codice da incollare nella pagina del sito al posto
 del modulo HubSpot. Chiede corso (Junior/Adulti), nome, cellulare ed email; le richieste arrivano nella
 sezione **Contatti**, da dove le scrivi su WhatsApp con un clic e le trasformi in soci.
-Ha protezioni anti-spam (campo trappola, limite di 5 invii l'ora per indirizzo).
+Protezioni anti-spam: campo trappola, gettone firmato dal server (invii immediati rifiutati),
+limite di 5 invii l'ora per indirizzo e di 30 al giorno in tutto (`MAX_RICHIESTE_GIORNO` in
+`config.php`), rifiuto dei messaggi con link, doppioni ignorati per 24 ore.
 
 ### Inserirlo in una pagina Grav
 
