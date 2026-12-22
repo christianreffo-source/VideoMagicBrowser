@@ -579,7 +579,15 @@ function promemoria_del_giorno(): int
             'data' => date('d/m/Y', strtotime($scad)), 'associazione' => $imp['nomeAssociazione'] ?? '',
         ];
         $email = trim((string) ($s['email'] ?? ''));
-        $ok = invia_email($email, sostituisci((string) $regola['oggetto'], $valori), sostituisci((string) $regola['testo'], $valori));
+        $testo = sostituisci((string) $regola['testo'], $valori);
+        // Dai 10 ai 17 anni la visita è agonistica e serve il modulo della scuola.
+        $nascita = (string) ($s['dataNascita'] ?? '');
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $nascita)) {
+            $anni = (new DateTime($nascita))->diff(new DateTime($oggi))->y;
+            $nota = trim((string) ($imp['notaMinorenni'] ?? 'Per la visita agonistica serve il modulo della scuola: ritiralo in segreteria prima di andare.'));
+            if ($anni >= 10 && $anni <= 17 && $nota !== '') $testo .= "\n\nP.S. " . sostituisci($nota, $valori);
+        }
+        $ok = invia_email($email, sostituisci((string) $regola['oggetto'], $valori), $testo);
         $registro[] = [
             'il' => adesso(),
             'a' => trim(($s['nome'] ?? '') . ' ' . ($s['cognome'] ?? '')) . ($email ? " <$email>" : ''),

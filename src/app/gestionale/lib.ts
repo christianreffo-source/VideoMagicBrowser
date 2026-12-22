@@ -135,6 +135,7 @@ export type Impostazioni = {
   sezioniExtra?: boolean // mostra anche il Bilancio
   gradi?: Partial<Record<Gruppo, string[]>> // scala dei gradi, dal primo al più alto
   promemoriaAttivi?: boolean // se manca: attivi
+  notaMinorenni?: string // aggiunta ai promemoria del certificato per i 10–17 anni
   promemoria?: RegolaPromemoria[]
 }
 
@@ -334,6 +335,7 @@ export const mesiRicorrenza: Record<Ricorrenza, number> = {
 export type TipoScadenza = 'certificato' | 'quota' | 'corso' | 'pagamento' | 'incasso' | 'adempimento'
 
 export type Scadenza = {
+  nota?: string // frase in più da aggiungere al promemoria
   chiave: string
   tipo: TipoScadenza
   data: string
@@ -374,6 +376,14 @@ export const prossimoNumero = (soci: Socio[]) => Math.max(0, ...soci.map((s) => 
 export const esamiDi = (dati: Dati, socioId: string) =>
   dati.esami.filter((e) => e.socioId === socioId).sort((a, b) => b.data.localeCompare(a.data))
 
+// Dai 10 ai 17 anni si fa la visita agonistica, con il modulo della scuola.
+export const NOTA_MINORENNI = "Per la visita agonistica serve il modulo della scuola: ritiralo in segreteria prima di andare."
+export const agonisticaPerEta = (s: Socio) => {
+  const anni = eta(s.dataNascita)
+  return s.tipoCertificato !== 'nessuno' && anni != null && anni >= 10 && anni <= 17
+}
+export const tipoCertificatoDi = (s: Socio): TipoCertificato => (agonisticaPerEta(s) ? 'agonistico' : s.tipoCertificato)
+
 export const tutteLeScadenze = (dati: Dati): Scadenza[] => {
   const out: Scadenza[] = []
   for (const s of dati.soci) {
@@ -383,7 +393,8 @@ export const tutteLeScadenze = (dati: Dati): Scadenza[] => {
         chiave: `cert-${s.id}`,
         tipo: 'certificato',
         data: s.scadenzaCertificato,
-        titolo: `Certificato medico ${s.tipoCertificato === 'agonistico' ? 'agonistico' : 'non agonistico'}`,
+        titolo: `Certificato medico ${tipoCertificatoDi(s) === 'agonistico' ? 'agonistico' : 'non agonistico'}`,
+        nota: agonisticaPerEta(s) ? (dati.impostazioni.notaMinorenni ?? NOTA_MINORENNI) : undefined,
         dettaglio: nomeCompleto(s),
         riferimentoId: s.id,
         email: s.email,
@@ -450,7 +461,7 @@ export const testoPromemoria = (s: Scadenza, associazione: string) => {
   const quando = giorniA(s.data) < 0 ? `è scaduto il ${formattaData(s.data)}` : `scade il ${formattaData(s.data)}`
   const nome = s.dettaglio.split(' ')[0] ?? ''
   if (s.tipo === 'certificato')
-    return `Ciao ${nome}, ti ricordiamo che il tuo certificato medico ${quando}. Per continuare a partecipare alle attività ti chiediamo di consegnarne uno nuovo. Grazie! — ${associazione}`
+    return `Ciao ${nome}, ti ricordiamo che il tuo certificato medico ${quando}. Per continuare a partecipare alle attività ti chiediamo di consegnarne uno nuovo.${s.nota ? ` ${s.nota}` : ''} Grazie! — ${associazione}`
   if (s.tipo === 'quota')
     return `Ciao ${nome}, ti ricordiamo che la tua quota associativa ${quando}. Puoi rinnovarla in segreteria o con bonifico. Grazie! — ${associazione}`
   return `Promemoria: ${s.titolo} ${quando}. — ${associazione}`

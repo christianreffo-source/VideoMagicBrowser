@@ -47,6 +47,9 @@ import {
   linkEmail,
   oggettoPromemoria,
   testoPromemoria,
+  NOTA_MINORENNI,
+  agonisticaPerEta,
+  tipoCertificatoDi,
   linkWhatsApp,
   mesiRicorrenza,
   nomeCompleto,
@@ -985,7 +988,7 @@ function SezioneSoci({ dati, aggiorna }: PropsSezione) {
                       s.email,
                       s.telefono,
                       s.tessera,
-                      s.tipoCertificato,
+                      tipoCertificatoDi(s),
                       s.scadenzaCertificato,
                       s.scadenzaQuota,
                       gradoAttualeDi(dati, s)?.grado ?? '',
@@ -1067,7 +1070,7 @@ function SezioneSoci({ dati, aggiorna }: PropsSezione) {
                     ) : (
                       <div>
                         <BadgeData data={s.scadenzaCertificato} preavviso={preavviso} />
-                        <p className="text-[11px] text-stone-500">{s.tipoCertificato === 'agonistico' ? 'Agonistico' : 'Non agonistico'}</p>
+                        <p className="text-[11px] text-stone-500">{tipoCertificatoDi(s) === 'agonistico' ? 'Agonistico' : 'Non agonistico'}</p>
                       </div>
                     )}
                   </td>
@@ -1288,12 +1291,15 @@ function FormSocio({
 
       <Sottotitolo>Certificato medico e quota</Sottotitolo>
       <Campo label="Tipo certificato medico">
-        <select className={input} value={s.tipoCertificato} onChange={(e) => c('tipoCertificato', e.target.value as Socio['tipoCertificato'])}>
+        <select className={input} value={tipoCertificatoDi(s)} disabled={agonisticaPerEta(s)} onChange={(e) => c('tipoCertificato', e.target.value as Socio['tipoCertificato'])}>
           <option value="non_agonistico">Non agonistico</option>
           <option value="agonistico">Agonistico</option>
           <option value="nessuno">Non richiesto</option>
         </select>
       </Campo>
+      {agonisticaPerEta(s) ? (
+        <p className="-mt-2 text-xs text-stone-500 sm:col-span-2">Dai 10 ai 17 anni: visita agonistica, con il modulo della scuola da ritirare in segreteria.</p>
+      ) : null}
       <Campo label="Scadenza certificato">
         <input className={input} type="date" value={s.scadenzaCertificato} onChange={(e) => c('scadenzaCertificato', e.target.value)} />
       </Campo>
@@ -2189,6 +2195,11 @@ function SezionePromemoria({ dati, setDati, api }: { dati: Dati; setDati: (d: Da
         <input type="checkbox" checked={imp.promemoriaAttivi !== false} onChange={(e) => set({ promemoriaAttivi: e.target.checked, promemoria: regole })} />
         Invia i promemoria automaticamente (togli la spunta per disattivarli)
       </label>
+      <div className="mb-4">
+        <Campo label="Frase aggiunta per i ragazzi dai 10 ai 17 anni (visita agonistica)">
+          <textarea className={input} rows={2} value={imp.notaMinorenni ?? NOTA_MINORENNI} onChange={(e) => set({ notaMinorenni: e.target.value })} />
+        </Campo>
+      </div>
       <div className="space-y-4">
         {regole.map((r) => (
           <div key={r.id} className="space-y-2 rounded-lg border border-stone-200 p-3">
