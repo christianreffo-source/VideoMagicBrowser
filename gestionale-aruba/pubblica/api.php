@@ -166,7 +166,7 @@ if ($metodo === 'POST') {
     if (!is_array($corpo)) rispondi(400, ['errore' => 'Richiesta non valida']);
 }
 
-$solo_post = ['installa', 'entra', 'esci', 'salva', 'password', 'contatto', 'provaPromemoria'];
+$solo_post = ['installa', 'entra', 'esci', 'salva', 'password', 'contatto', 'provaPromemoria', 'inviaPromemoria'];
 if (in_array($azione, $solo_post, true) && $metodo !== 'POST') rispondi(405, ['errore' => 'Metodo non consentito']);
 
 switch ($azione) {
@@ -276,6 +276,30 @@ switch ($azione) {
         $valori = ['nome' => $u['nome'], 'cognome' => '', 'data' => date('d/m/Y', strtotime('+30 days')), 'giorni' => '30', 'associazione' => $dati['impostazioni']['nomeAssociazione'] ?? ''];
         $ok = invia_email($a, '[PROVA] ' . sostituisci((string) ($r['oggetto'] ?? 'Prova'), $valori), sostituisci((string) ($r['testo'] ?? 'Prova'), $valori));
         if (!$ok) rispondi(500, ['errore' => 'Il server non è riuscito a inviare l\'email: verifica MITTENTE_EMAIL']);
+        rispondi(200, ['ok' => true]);
+
+    case 'inviaPromemoria':
+        $u = richiedi_utente();
+        if (MITTENTE_EMAIL === '') rispondi(400, ['errore' => 'Indica prima MITTENTE_EMAIL in config.php']);
+        // L'indirizzo si legge dalla scheda del socio, non dal browser.
+        $socio = null;
+        foreach (leggi('archivio', archivio_vuoto())['dati']['soci'] ?? [] as $s) {
+            if (($s['id'] ?? '') === (string) ($corpo['socioId'] ?? '')) $socio = $s;
+        }
+        $a = trim((string) ($socio['email'] ?? ''));
+        if (!filter_var($a, FILTER_VALIDATE_EMAIL)) rispondi(400, ['errore' => 'In anagrafica non c\'è un indirizzo email valido']);
+        $oggetto = mb_substr(trim((string) ($corpo['oggetto'] ?? '')), 0, 200);
+        $testo = mb_substr(trim((string) ($corpo['testo'] ?? '')), 0, 5000);
+        if ($oggetto === '' || $testo === '') rispondi(400, ['errore' => 'Messaggio vuoto']);
+        // Le risposte del socio arrivano alla segreteria.
+        $risposta = trim(explode(',', NOTIFICA_EMAIL)[0]);
+        if (!invia_email($a, $oggetto, $testo, $risposta)) rispondi(500, ['errore' => 'Il server non è riuscito a inviare l\'email: verifica MITTENTE_EMAIL']);
+        blocca();
+        $chi = trim(($socio['nome'] ?? '') . ' ' . ($socio['cognome'] ?? ''));
+        $registro = leggi('promemoria-registro', []);
+        $registro[] = ['il' => adesso(), 'a' => "$chi <$a>", 'oggetto' => $oggetto];
+        scrivi('promemoria-registro', array_slice($registro, -500));
+        registra([['il' => adesso(), 'da' => $u['nome'], 'azione' => "Inviata email a $chi: $oggetto"]]);
         rispondi(200, ['ok' => true]);
 
     // ---------- Modulo di contatto pubblico (per il sito) ----------

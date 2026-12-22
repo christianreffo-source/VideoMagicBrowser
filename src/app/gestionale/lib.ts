@@ -456,10 +456,10 @@ export const testoPromemoria = (s: Scadenza, associazione: string) => {
   return `Promemoria: ${s.titolo} ${quando}. — ${associazione}`
 }
 
+export const oggettoPromemoria = (s: Scadenza) => `Promemoria: ${s.titolo.toLowerCase()}`
+
 export const linkEmail = (s: Scadenza, associazione: string) =>
-  `mailto:${encodeURIComponent(s.email ?? '')}?subject=${encodeURIComponent(
-    `Promemoria: ${s.titolo.toLowerCase()}`,
-  )}&body=${encodeURIComponent(testoPromemoria(s, associazione))}`
+  `mailto:${encodeURIComponent(s.email ?? '')}?subject=${encodeURIComponent(oggettoPromemoria(s))}&body=${encodeURIComponent(testoPromemoria(s, associazione))}`
 
 export const linkWhatsApp = (s: Scadenza, associazione: string) => {
   let tel = (s.telefono ?? '').replace(/[^\d+]/g, '')

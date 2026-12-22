@@ -45,6 +45,8 @@ import {
   generaICS,
   giorniA,
   linkEmail,
+  oggettoPromemoria,
+  testoPromemoria,
   linkWhatsApp,
   mesiRicorrenza,
   nomeCompleto,
@@ -389,7 +391,7 @@ export default function Gestionale({ archivio: archivioProp, utente, api, onEsci
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 print:max-w-none print:p-0">
-        {sezione === 'scadenzario' && <Scadenzario dati={dati} scadenze={scadenze} aggiorna={aggiorna} vai={setSezione} />}
+        {sezione === 'scadenzario' && <Scadenzario dati={dati} scadenze={scadenze} aggiorna={aggiorna} vai={setSezione} api={archivio.remoto ? api : undefined} />}
         {sezione === 'contatti' && <SezioneContatti dati={dati} aggiorna={aggiorna} remoto={archivio.remoto} />}
         {sezione === 'soci' && <SezioneSoci dati={dati} aggiorna={aggiorna} />}
         {sezione === 'esami' && <SezioneEsami dati={dati} aggiorna={aggiorna} />}
@@ -415,7 +417,25 @@ function Scadenzario({
   scadenze,
   aggiorna,
   vai,
-}: PropsSezione & { scadenze: Scadenza[]; vai: (s: Sezione) => void }) {
+  api,
+}: PropsSezione & { scadenze: Scadenza[]; vai: (s: Sezione) => void; api?: string }) {
+  const [invii, setInvii] = useState<Record<string, 'invio' | 'inviata'>>({})
+  // Sul server l'email parte direttamente; nella demo si apre il programma di posta.
+  const inviaEmail = async (s: Scadenza, associazione: string) => {
+    if (!api || !confirm(`Inviare a ${s.dettaglio} (${s.email}) questa email?\n\n${testoPromemoria(s, associazione)}`)) return
+    setInvii((p) => ({ ...p, [s.chiave]: 'invio' }))
+    try {
+      await chiamaApi(api, 'inviaPromemoria', { socioId: s.riferimentoId, oggetto: oggettoPromemoria(s), testo: testoPromemoria(s, associazione) })
+      setInvii((p) => ({ ...p, [s.chiave]: 'inviata' }))
+    } catch (e) {
+      setInvii((p) => {
+        const resto = { ...p }
+        delete resto[s.chiave]
+        return resto
+      })
+      alert((e as Error).message)
+    }
+  }
   const [filtro, setFiltro] = useState<TipoScadenza | 'tutte'>('tutte')
   const [orizzonte, setOrizzonte] = useState<number>(90)
   const { giorniPreavviso: preavviso, nomeAssociazione } = dati.impostazioni
@@ -548,11 +568,15 @@ function Scadenzario({
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {s.email ? (
+                    {!s.email ? null : api ? (
+                      <button className={btnPiccolo} disabled={!!invii[s.chiave]} onClick={() => inviaEmail(s, nomeAssociazione)}>
+                        {invii[s.chiave] === 'inviata' ? '✓ Inviata' : invii[s.chiave] === 'invio' ? 'Invio…' : '✉️ Invia email'}
+                      </button>
+                    ) : (
                       <a className={btnPiccolo} href={linkEmail(s, nomeAssociazione)}>
                         ✉️ Email
                       </a>
-                    ) : null}
+                    )}
                     {s.telefono ? (
                       <a className={btnPiccolo} href={linkWhatsApp(s, nomeAssociazione)} target="_blank" rel="noreferrer">
                         💬 WhatsApp
