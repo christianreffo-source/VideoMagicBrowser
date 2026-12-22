@@ -1,7 +1,7 @@
 // Importazione da Excel / CSV: riconosce da solo le colonne dalle intestazioni.
 // Supporta sia "una riga per esame" (Allievo | Data | Grado…) sia
 // "una riga per allievo" con una colonna per ogni cintura e la data dentro.
-import { CINTURA_BIANCA, Dati, Esame, PRIMO_DUAN, Socio, nuovoId, prossimoNumero, toISO } from './lib'
+import { CINTURA_BIANCA, Dati, Esame, Socio, nuovoId, prossimoNumero, toISO } from './lib'
 
 export type Campo =
   | 'ignora'
@@ -287,10 +287,10 @@ export const titoloGrado = (t: string, gruppo?: 'junior' | 'adulti') => {
     return `${ji[1]}° Ji${giallo ? ' giallo' : ''}`
   }
   const duan = n.match(/(\d)\s*°?\s*(duan|dan)\b/)
-  if (duan) return duan[1] === '1' ? PRIMO_DUAN : `${duan[1]}° Duan`
+  if (duan) return `${duan[1]}° Duan`
   if (n === 'cb' || n === 'cintura bianca') return CINTURA_BIANCA
   if (n === 'c' || n === 'cg' || /cint\w* g(ialla)?\b/.test(n)) return 'Cintura gialla'
-  if (/\bnera\b/.test(n)) return gruppo === 'adulti' ? PRIMO_DUAN : 'Cintura nera'
+  if (/\bnera\b/.test(n)) return 'Cintura nera'
   return pulito.replace(/^./, (c) => c.toUpperCase())
 }
 

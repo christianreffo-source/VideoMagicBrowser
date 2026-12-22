@@ -138,7 +138,6 @@ export type Impostazioni = {
   promemoria?: RegolaPromemoria[]
 }
 
-export const PRIMO_DUAN = '1° Duan (cintura nera)'
 const numeri = (da: number, a: number) => Array.from({ length: a - da + 1 }, (_, i) => da + i)
 export const GRADI_PREDEFINITI: Record<Gruppo, string[]> = {
   // La cintura gialla è il quarto passaggio dei gradi gialli.
@@ -149,7 +148,8 @@ export const GRADI_PREDEFINITI: Record<Gruppo, string[]> = {
     ...numeri(5, 7).map((n) => `${n}° Ji giallo`),
     'Cintura nera',
   ],
-  adulti: [...numeri(1, 7).map((n) => `${n}° Ji`), PRIMO_DUAN, ...numeri(2, 9).map((n) => `${n}° Duan`)],
+  // Dopo il 7° Ji c'è la cintura nera, poi i nove Duan.
+  adulti: [...numeri(1, 7).map((n) => `${n}° Ji`), 'Cintura nera', ...numeri(1, 9).map((n) => `${n}° Duan`)],
 }
 export const CINTURA_BIANCA = 'Cintura bianca'
 export const ETICHETTA_GRUPPO: Record<Gruppo, string> = { junior: 'Junior', adulti: 'Adulti' }
@@ -545,7 +545,9 @@ export const gruppoDi = (s: Socio): Gruppo => s.gruppo ?? ((eta(s.dataNascita) ?
 
 // Grado attuale: il più alto tra gli esami superati e quello scritto in scheda.
 export const gradoAttualeDi = (dati: Dati, s: Socio): { grado: string; data?: string } | null => {
-  const ordine = [CINTURA_BIANCA, ...scalaGradi(dati.impostazioni, 'junior'), ...scalaGradi(dati.impostazioni, 'adulti')]
+  const adulti = scalaGradi(dati.impostazioni, 'adulti')
+  // I gradi comuni alle due scale (cintura nera) valgono per la posizione nella scala adulti.
+  const ordine = [CINTURA_BIANCA, ...scalaGradi(dati.impostazioni, 'junior').filter((g) => !adulti.includes(g)), ...adulti]
   const candidati: { grado: string; data?: string }[] = esamiDi(dati, s.id).filter((e) => e.esito === 'superato')
   if (s.gradoDichiarato) candidati.push({ grado: s.gradoDichiarato })
   let migliore: { grado: string; data?: string } | null = null
@@ -625,7 +627,7 @@ export const datiEsempio = (): Dati => {
     esami: [
       esame(g, -1500, '6° Ji'),
       esame(g, -800, '7° Ji'),
-      esame(g, -60, PRIMO_DUAN),
+      esame(g, -60, 'Cintura nera'),
       esame(m, -400, '2° Ji giallo'),
       esame(m, -150, '3° Ji giallo'),
       esame(sa, -200, '4° Ji'),
