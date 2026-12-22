@@ -541,7 +541,7 @@ function promemoria_del_giorno(): int
     $t_oggi = strtotime($oggi);
     foreach ($regole ? ($dati['soci'] ?? []) : [] as $s) {
         if ($inviati >= 80) break; // non esagerare in una sola volta
-        $cessato = !empty($s['dataCessazione']) && $s['dataCessazione'] <= $oggi;
+        $cessato = !empty($s['cessato']) || (!empty($s['dataCessazione']) && $s['dataCessazione'] <= $oggi);
         $scad = (string) ($s['scadenzaCertificato'] ?? '');
         if ($cessato || ($s['tipoCertificato'] ?? '') === 'nessuno' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $scad)) continue;
         $giorni = (int) round((strtotime($scad) - $t_oggi) / 86400);

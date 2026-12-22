@@ -1,7 +1,7 @@
 // Importazione da Excel / CSV: riconosce da solo le colonne dalle intestazioni.
 // Supporta sia "una riga per esame" (Allievo | Data | Grado…) sia
 // "una riga per allievo" con una colonna per ogni cintura e la data dentro.
-import { Dati, Esame, Socio, nuovoId, oggiISO, prossimoNumero, toISO } from './lib'
+import { CINTURA_BIANCA, Dati, Esame, PRIMO_DUAN, Socio, nuovoId, prossimoNumero, toISO } from './lib'
 
 export type Campo =
   | 'ignora'
@@ -27,6 +27,14 @@ export type Campo =
   | 'grado'
   | 'esito'
   | 'esaminatore'
+  | 'cap'
+  | 'citta'
+  | 'provincia'
+  | 'qualifica'
+  | 'tesseraEnte'
+  | 'gradoVerde'
+  | 'gradoGiallo'
+  | 'stageArmi'
   | 'colonnaGrado' // intestazione = grado, cella = data dell'esame
 
 export const ETICHETTE_CAMPI: Record<Campo, string> = {
@@ -53,6 +61,14 @@ export const ETICHETTE_CAMPI: Record<Campo, string> = {
   grado: 'Grado / cintura ottenuta',
   esito: 'Esito esame',
   esaminatore: 'Esaminatore',
+  cap: 'CAP',
+  citta: 'Città',
+  provincia: 'Provincia',
+  qualifica: 'Qualifica (ATSO / DIR / TEC)',
+  tesseraEnte: 'Tessera ente di promozione',
+  gradoVerde: 'Livello attuale Ji verde',
+  gradoGiallo: 'Livello attuale Ji giallo',
+  stageArmi: 'Stage di armi (X)',
   colonnaGrado: 'Data esame di questo grado',
 }
 
@@ -67,9 +83,17 @@ const SINONIMI: [Campo, string[]][] = [
   ['indirizzo', ['indirizzo', 'residenza', 'residente a', 'via']],
   ['email', ['email', 'e mail', 'mail', 'posta elettronica']],
   ['telefono', ['telefono', 'cellulare', 'cell', 'tel', 'recapito']],
-  ['tessera', ['tessera', 'n tessera', 'numero tessera', 'tesserino']],
+  ['tesseraEnte', ['tessera ente promozione', 'tessera ente di promozione']],
+  ['tessera', ['tessera', 'n tessera', 'numero tessera', 'tesserino', 'n° passaporto', 'n passaporto', 'passaporto']],
+  ['cap', ['cap']],
+  ['citta', ['citta', 'comune']],
+  ['provincia', ['prov', 'provincia']],
+  ['qualifica', ['qualifica']],
+  ['gradoVerde', ['grado verde']],
+  ['gradoGiallo', ['grado giallo']],
+  ['stageArmi', ['1 gun', '2 gun', '1 dao', '2 dao', '1 shuan je gun', '2 shuan je gun']],
   ['numeroIscrizione', ['n iscrizione', 'numero iscrizione', 'matricola', 'n socio', 'numero socio', 'n libro soci']],
-  ['dataAmmissione', ['data iscrizione', 'data ammissione', 'ammissione', 'iscritto dal', 'data tesseramento', 'iscrizione']],
+  ['dataAmmissione', ['data iscrizione', 'data ammissione', 'ammissione', 'iscritto dal', 'data tesseramento', 'data associazione', 'data inizio', 'iscrizione']],
   ['dataCessazione', ['data cessazione', 'cessazione', 'dimissioni', 'data uscita']],
   ['attivo', ['attivo', 'attiva', 'stato', 'frequenta']],
   ['disciplina', ['disciplina', 'arte marziale', 'stile', 'sport', 'specialita']],
@@ -148,6 +172,9 @@ const leggiCSV = (testo: string): Cella[][] => {
 
 // La riga di intestazione è la prima con almeno due celle di testo non numerico.
 export const trovaIntestazione = (righe: Cella[][]) => {
+  // Se c'è una riga con "Cognome" è quella, anche sotto titoli e legende.
+  const conCognome = righe.slice(0, 30).findIndex((r) => r.some((c) => ['cognome', 'nominativo', 'cognome e nome'].includes(normalizza(c))))
+  if (conCognome >= 0) return conCognome
   for (let i = 0; i < Math.min(righe.length, 20); i++) {
     const testi = (righe[i] ?? []).filter((c) => typeof c === 'string' && c.trim() && !/^\d+([.,]\d+)?$/.test(c.trim()))
     if (testi.length >= 2) return i
@@ -158,6 +185,8 @@ export const trovaIntestazione = (righe: Cella[][]) => {
 export const indovinaCampo = (intestazione: string, valori: Cella[]): Campo => {
   const h = normalizza(intestazione)
   if (!h) return 'ignora'
+  if (h.includes('previsione') || h.includes('stage estiv')) return 'ignora'
+  if (/^(data |date )?esame .*(\bji\b|cintura)/.test(h)) return 'colonnaGrado'
   for (const [campo, sin] of SINONIMI) if (sin.includes(h)) return campo
   // Colonna che ha come titolo un grado e contiene date → formato "una colonna per cintura".
   const date = valori.filter((v) => v != null && v !== '' && leggiData(v)).length
@@ -186,7 +215,7 @@ export const mappaAutomatica = (fogli: Foglio[]): { mappa: Mappa; titoli: Record
       const valori = f.righe.slice(r + 1, r + 60).map((riga) => riga[col])
       let campo = indovinaCampo(String(t), valori)
       // Un campo "semplice" va assegnato una volta sola (tranne le colonne-grado).
-      if (campo !== 'colonnaGrado' && campo !== 'ignora' && usati.has(campo)) campo = 'ignora'
+      if (campo !== 'colonnaGrado' && campo !== 'stageArmi' && campo !== 'ignora' && usati.has(campo)) campo = 'ignora'
       mappa[chiave] = campo
       titoli[chiave] = String(t).trim()
       usati.add(campo)
@@ -246,14 +275,33 @@ const siNo = (v: Cella): boolean | null => {
   return null
 }
 
-// Riporta i gradi alla forma usata dal gestionale: "1° Ji", "1° Ji giallo" (junior), "Cintura nera".
+// Riporta i gradi scritti nel file ("5JI", "2jiG", "CB", "CG", "2 DUAN") alla forma del gestionale.
 export const titoloGrado = (t: string, gruppo?: 'junior' | 'adulti') => {
   const pulito = t.trim().replace(/\s+/g, ' ')
-  const ji = pulito.match(/(\d)\s*[°ºo]?\s*ji\b/i) ?? pulito.match(/\bji\s*(\d)/i)
-  if (ji) return `${ji[1]}° Ji${/giall/i.test(pulito) || gruppo === 'junior' ? ' giallo' : ''}`
-  if (/^(cintura )?nera$/i.test(pulito)) return 'Cintura nera'
+  const n = normalizza(pulito)
+  const ji = n.match(/(\d)\s*°?\s*ji/) ?? n.match(/\bji\s*(\d)/)
+  if (ji) {
+    if (/verd/.test(n)) return `${ji[1]}° Ji verde`
+    const giallo = /giall|ji\s*g\b|\dg\b/.test(n) || gruppo === 'junior'
+    if (giallo && ji[1] === '4') return 'Cintura gialla'
+    return `${ji[1]}° Ji${giallo ? ' giallo' : ''}`
+  }
+  const duan = n.match(/(\d)\s*°?\s*(duan|dan)\b/)
+  if (duan) return duan[1] === '1' ? PRIMO_DUAN : `${duan[1]}° Duan`
+  if (n === 'cb' || n === 'cintura bianca') return CINTURA_BIANCA
+  if (n === 'c' || n === 'cg' || /cint\w* g(ialla)?\b/.test(n)) return 'Cintura gialla'
+  if (/\bnera\b/.test(n)) return gruppo === 'adulti' ? PRIMO_DUAN : 'Cintura nera'
   return pulito.replace(/^./, (c) => c.toUpperCase())
 }
+
+// "333… P", "333… M 334… P": M = mamma, P = papà.
+export const leggiTelefoni = (t: string): { numero: string; di: string }[] =>
+  [...t.matchAll(/(\+?\d[\d ./-]{5,}\d)\s*([MP])?(?![\p{L}\d])/giu)].map((m) => ({
+    numero: m[1]!.replace(/[ ./-]/g, ''),
+    di: m[2]?.toUpperCase() === 'M' ? 'mamma' : m[2]?.toUpperCase() === 'P' ? 'papà' : '',
+  }))
+
+const gruppoDelFoglio = (nome: string) => (/junior|bambin|ragazz|kids|piccol/i.test(nome) ? 'junior' : /adult|senior/i.test(nome) ? 'adulti' : undefined)
 
 // ---------- Applicazione ----------
 
@@ -281,24 +329,40 @@ export const applicaImportazione = (dati: Dati, fogli: Foglio[], mappa: Mappa): 
   }
   const esamiVisti = new Set(esami.map((e) => `${e.socioId}|${e.data}|${normalizza(e.grado)}`))
   let numero = prossimoNumero(soci)
+  const creati = new Set<Socio>()
+  const stato = new Map<Socio, boolean>() // attivo in almeno un foglio
 
-  for (const f of fogli) {
+  // Prima gli adulti: per chi è passato da junior valgono i dati più recenti.
+  const ordinati = [...fogli].sort((a, b) => Number(gruppoDelFoglio(a.nome) === 'junior') - Number(gruppoDelFoglio(b.nome) === 'junior'))
+  for (const f of ordinati) {
     const r0 = trovaIntestazione(f.righe)
     const colonne = (f.righe[r0] ?? []).map((t) => ({ campo: mappa[normalizza(t)] ?? 'ignora', titolo: String(t ?? '') }))
 
-    // Il nome del foglio dice se sono bambini o adulti.
-    const gruppoFoglio = /junior|bambin|ragazz|kids|piccol/i.test(f.nome) ? 'junior' : /adult|senior/i.test(f.nome) ? 'adulti' : undefined
+    const gruppoFoglio = gruppoDelFoglio(f.nome)
+    // Titoli ripetuti nei junior: la prima serie di Ji è verde, la seconda gialla.
+    const visti = new Map<string, number>()
+    const gradiTitolo = colonne.map(({ campo, titolo }) => {
+      if (campo !== 'colonnaGrado') return ''
+      const t = normalizza(titolo).replace(/^(data |date )?(esame )?/, '')
+      const volta = (visti.get(t) ?? 0) + 1
+      visti.set(t, volta)
+      const ripetuto = colonne.filter((c) => normalizza(c.titolo).replace(/^(data |date )?(esame )?/, '') === t).length > 1
+      return titoloGrado(ripetuto && volta === 1 ? `${t} verde` : t, gruppoFoglio)
+    })
     f.righe.slice(r0 + 1).forEach((riga, i) => {
       const numeroRiga = r0 + i + 2
       if (!riga.some((c) => testo(c))) return // riga vuota
       const v: Partial<Record<Campo, Cella>> = {}
       const gradiColonna: { grado: string; data: string }[] = []
+      const armi: string[] = []
       colonne.forEach(({ campo, titolo }, col) => {
         const cella = riga[col]
         if (campo === 'ignora' || cella == null || cella === '') return
         if (campo === 'colonnaGrado') {
           const data = leggiData(cella)
-          if (data) gradiColonna.push({ grado: titoloGrado(titolo, gruppoFoglio), data })
+          if (data) gradiColonna.push({ grado: gradiTitolo[col]!, data })
+        } else if (campo === 'stageArmi') {
+          if (testo(cella) && siNo(cella) !== false) armi.push(titolo.replace(/\s+/g, ' ').trim())
         } else if (v[campo] == null) v[campo] = cella
       })
 
@@ -311,6 +375,8 @@ export const applicaImportazione = (dati: Dati, fogli: Foglio[], mappa: Mappa): 
         cognome = cognome || parti.join(' ')
       }
       const cf = testo(v.codiceFiscale).toUpperCase().replace(/\s/g, '')
+      // Righe vuote con solo formule (età, contatori): si saltano in silenzio.
+      if (!cognome && !nome && !cf && !testo(v.dataNascita) && !testo(v.email) && !testo(v.telefono)) return
       if (!cognome && !cf) {
         riepilogo.righeScartate.push({ foglio: f.nome, riga: numeroRiga, motivo: 'manca il nome dell\'allievo' })
         return
@@ -337,6 +403,7 @@ export const applicaImportazione = (dati: Dati, fogli: Foglio[], mappa: Mappa): 
           qualifica: 'ordinario',
         }
         soci.push(socio)
+        creati.add(socio)
         perNome.set(chiaveNome(socio.cognome, socio.nome), socio)
         riepilogo.sociNuovi++
       }
@@ -350,22 +417,41 @@ export const applicaImportazione = (dati: Dati, fogli: Foglio[], mappa: Mappa): 
       metti('codiceFiscale', cf || undefined)
       metti('dataNascita', leggiData(v.dataNascita ?? null))
       metti('luogoNascita', testo(v.luogoNascita))
-      metti('indirizzo', testo(v.indirizzo))
+      const luogo = [testo(v.cap), capitalizza(testo(v.citta)), testo(v.provincia) ? `(${testo(v.provincia).toUpperCase()})` : ''].filter(Boolean).join(' ')
+      metti('indirizzo', [testo(v.indirizzo), luogo].filter(Boolean).join(', '))
       metti('email', testo(v.email).toLowerCase())
-      metti('telefono', testo(v.telefono))
+      const annota = (nota: string) => {
+        if (!socio!.note.includes(nota)) socio!.note = [socio!.note, nota].filter(Boolean).join(' · ')
+      }
+      const numeriTel = leggiTelefoni(testo(v.telefono))
+      if (!socio.telefono && numeriTel[0]) {
+        socio.telefono = numeriTel[0].numero
+        if (numeriTel[0].di) annota(`Cellulare: ${numeriTel[0].di}`)
+        for (const t of numeriTel.slice(1)) annota(`Altro cellulare${t.di ? ` (${t.di})` : ''}: ${t.numero}`)
+      } else metti('telefono', testo(v.telefono))
+      if (/dir/i.test(testo(v.qualifica))) socio.consiglioDirettivo = true
+      if (/tec/i.test(testo(v.qualifica)) && socio.qualifica === 'ordinario') socio.qualifica = 'istruttore'
+      if (testo(v.tesseraEnte)) annota('Tessera ente di promozione: sì')
+      if (armi.length) socio.stageArmi = [...new Set([...(socio.stageArmi ?? '').split(', ').filter(Boolean), ...armi])].join(', ')
+      // Livello attuale senza data: junior dalle colonne verde/giallo.
+      const verde = testo(v.gradoVerde)
+      const giallo = testo(v.gradoGiallo)
+      const livello = giallo && giallo !== '0' ? (/^\d+$/.test(giallo) ? `${giallo} ji giallo` : giallo) : verde && verde !== '0' ? `${verde} ji verde` : ''
+      if (livello) metti('gradoDichiarato', titoloGrado(livello, 'junior'))
       metti('tessera', testo(v.tessera))
       metti('tutore', testo(v.tutore))
       metti('disciplina', testo(v.disciplina))
       metti('scadenzaCertificato', leggiData(v.scadenzaCertificato ?? null))
-      metti('dataAmmissione', leggiData(v.dataAmmissione ?? null))
+      let ammissione = leggiData(v.dataAmmissione ?? null)
+      // Errore di battitura sul secolo (1925 per 2025): prima della nascita non si può iscrivere.
+      if (ammissione && socio.dataNascita && ammissione < socio.dataNascita) ammissione = `${Number(ammissione.slice(0, 4)) + 100}${ammissione.slice(4)}`
+      if (ammissione && (!socio.dataAmmissione || (creati.has(socio) && ammissione < socio.dataAmmissione))) socio.dataAmmissione = ammissione
       metti('note', testo(v.note))
       const n = Number(testo(v.numeroIscrizione))
       if (n > 0 && !soci.some((s) => s !== socio && s.numeroIscrizione === n)) metti('numeroIscrizione', n)
       metti('dataCessazione', leggiData(v.dataCessazione ?? null))
-      if (v.attivo != null && siNo(v.attivo) === false && !socio.dataCessazione) {
-        socio.dataCessazione = oggiISO()
-        socio.motivoCessazione = socio.motivoCessazione || 'Non attivo (da importazione)'
-      }
+      const eAttivo = siNo(v.attivo ?? null)
+      if (eAttivo != null) stato.set(socio, eAttivo || !!stato.get(socio))
       if (cf) perCF.set(cf, socio)
       if (!nuovo && prima !== JSON.stringify(socio) && !aggiornati.has(socio.id)) {
         aggiornati.add(socio.id)
@@ -375,7 +461,9 @@ export const applicaImportazione = (dati: Dati, fogli: Foglio[], mappa: Mappa): 
       // Esami: dalla coppia data+grado e/o dalle colonne-grado.
       const disciplina = testo(v.disciplina) || socio.disciplina || ''
       const daAggiungere = [...gradiColonna]
-      if (v.grado != null && testo(v.grado)) {
+      // Senza una colonna "data esame" la colonna Grado è il grado attuale.
+      if (testo(v.grado) && !colonne.some((c) => c.campo === 'dataEsame')) metti('gradoDichiarato', titoloGrado(testo(v.grado), gruppoFoglio))
+      else if (testo(v.grado)) {
         const data = leggiData(v.dataEsame ?? null)
         if (data) daAggiungere.push({ grado: titoloGrado(testo(v.grado), gruppoFoglio), data })
         else riepilogo.righeScartate.push({ foglio: f.nome, riga: numeroRiga, motivo: `esame "${testo(v.grado)}" senza una data valida` })
@@ -394,6 +482,9 @@ export const applicaImportazione = (dati: Dati, fogli: Foglio[], mappa: Mappa): 
       }
     })
   }
+
+  // Chi non è attivo in nessun foglio va tra gli storici (solo i nuovi: non si toccano le schede già gestite).
+  for (const [s, eAttivo] of stato) if (creati.has(s) && !eAttivo) s.cessato = true
 
   // Numero d'iscrizione ai nuovi soci, in ordine di data di ammissione.
   soci

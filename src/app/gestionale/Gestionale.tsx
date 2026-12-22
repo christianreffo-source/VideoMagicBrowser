@@ -21,7 +21,8 @@ import {
   attivo,
   esamiDi,
   eta,
-  gradiAttuali,
+  gradoAttualeDi,
+  CINTURA_BIANCA,
   ETICHETTA_GRUPPO,
   Gruppo,
   gruppoDi,
@@ -881,7 +882,7 @@ const rigaLibro = (s: Socio) => [
   s.luogoNascita ?? '',
   s.codiceFiscale ?? '',
   s.indirizzo ?? '',
-  s.qualifica ? ETICHETTA_QUALIFICA[s.qualifica] : '',
+  [s.qualifica ? ETICHETTA_QUALIFICA[s.qualifica] : '', s.consiglioDirettivo ? 'Consiglio direttivo' : ''].filter(Boolean).join(', '),
   s.dataAmmissione ? formattaData(s.dataAmmissione) : '',
   s.dataCessazione ? formattaData(s.dataCessazione) : '',
   s.motivoCessazione ?? '',
@@ -954,7 +955,7 @@ function SezioneSoci({ dati, aggiorna }: PropsSezione) {
                 scaricaFile(
                   'libro-soci.csv',
                   generaCSV(
-                    [...INTESTAZIONI_LIBRO, 'Email', 'Telefono', 'Tessera', 'Certificato', 'Scadenza certificato', 'Scadenza quota', 'Gradi'],
+                    [...INTESTAZIONI_LIBRO, 'Email', 'Telefono', 'Tessera', 'Certificato', 'Scadenza certificato', 'Scadenza quota', 'Grado', 'Stage armi'],
                     libro.map((s) => [
                       ...rigaLibro(s),
                       s.email,
@@ -963,9 +964,8 @@ function SezioneSoci({ dati, aggiorna }: PropsSezione) {
                       s.tipoCertificato,
                       s.scadenzaCertificato,
                       s.scadenzaQuota,
-                      gradiAttuali(dati, s.id)
-                        .map((e) => `${e.disciplina ? `${e.disciplina}: ` : ''}${e.grado}`)
-                        .join(', '),
+                      gradoAttualeDi(dati, s)?.grado ?? '',
+                      s.stageArmi ?? '',
                     ]),
                   ),
                   'text/csv',
@@ -1002,7 +1002,7 @@ function SezioneSoci({ dati, aggiorna }: PropsSezione) {
           <Tabella intestazioni={['N.', 'Socio', 'Grado', 'Certificato medico', 'Quota', '']}>
             {lista.map((s) => {
               const anni = eta(s.dataNascita)
-              const gradi = gradiAttuali(dati, s.id)
+              const attuale = gradoAttualeDi(dati, s)
               return (
                 <tr key={s.id} className={`hover:bg-stone-50 ${attivo(s) ? '' : 'text-stone-500'}`}>
                   <td className="px-4 py-3 text-xs tabular-nums text-stone-500">{s.numeroIscrizione ?? '—'}</td>
@@ -1017,19 +1017,17 @@ function SezioneSoci({ dati, aggiorna }: PropsSezione) {
                       ) : null}
                     </p>
                     <p className="text-xs text-stone-500">
-                      {[anni != null ? `${anni} anni` : '', s.qualifica && s.qualifica !== 'ordinario' ? ETICHETTA_QUALIFICA[s.qualifica] : '', s.telefono || s.email]
+                      {[anni != null ? `${anni} anni` : '', s.qualifica && s.qualifica !== 'ordinario' ? ETICHETTA_QUALIFICA[s.qualifica] : '', s.consiglioDirettivo ? 'Direttivo' : '', s.telefono || s.email]
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
                   </td>
                   <td className="px-4 py-3 text-sm">
-                    {gradi.length ? (
-                      gradi.map((e) => (
-                        <p key={e.id}>
-                          <span className="font-semibold text-stone-900">{e.grado}</span>
-                          <span className="text-xs text-stone-500"> · {formattaData(e.data)}</span>
-                        </p>
-                      ))
+                    {attuale ? (
+                      <p>
+                        <span className="font-semibold text-stone-900">{attuale.grado}</span>
+                        {attuale.data ? <span className="text-xs text-stone-500"> · {formattaData(attuale.data)}</span> : null}
+                      </p>
                     ) : (
                       <span className="text-xs text-stone-400">—</span>
                     )}
@@ -1218,7 +1216,26 @@ function FormSocio({
           <option value="adulti">Adulti</option>
         </select>
       </Campo>
-      <Campo label="N. tessera">
+      <Campo label="Grado (se non c'è la data dell'esame)">
+        <select className={input} value={s.gradoDichiarato ?? ''} onChange={(e) => c('gradoDichiarato', e.target.value || undefined)}>
+          <option value="">—</option>
+          {[...new Set([CINTURA_BIANCA, ...scalaGradi(dati.impostazioni, 'junior'), ...scalaGradi(dati.impostazioni, 'adulti'), ...(s.gradoDichiarato ? [s.gradoDichiarato] : [])])].map((g) => (
+            <option key={g} value={g}>
+              {g}
+            </option>
+          ))}
+        </select>
+      </Campo>
+      <Campo label="Stage di armi">
+        <input className={input} value={s.stageArmi ?? ''} onChange={(e) => c('stageArmi', e.target.value)} placeholder="es. 1 GUN, 1 DAO" />
+      </Campo>
+      <Campo label="Consiglio direttivo">
+        <label className="flex items-center gap-2 py-2 text-sm text-stone-700">
+          <input type="checkbox" className="h-4 w-4" checked={!!s.consiglioDirettivo} onChange={(e) => c('consiglioDirettivo', e.target.checked)} />
+          Ne fa parte
+        </label>
+      </Campo>
+      <Campo label="N. passaporto / tessera">
         <input className={input} value={s.tessera} onChange={(e) => c('tessera', e.target.value)} />
       </Campo>
       <Campo label="Disciplina">
@@ -1227,6 +1244,12 @@ function FormSocio({
       </Campo>
       <Campo label="Data cessazione (se non è più socio)">
         <input className={input} type="date" value={s.dataCessazione ?? ''} onChange={(e) => c('dataCessazione', e.target.value)} />
+      </Campo>
+      <Campo label="Socio storico">
+        <label className="flex items-center gap-2 py-2 text-sm text-stone-700">
+          <input type="checkbox" className="h-4 w-4" checked={!!s.cessato} onChange={(e) => c('cessato', e.target.checked)} />
+          Non frequenta più
+        </label>
       </Campo>
       {s.dataCessazione ? (
         <Campo label="Motivo cessazione" largo>

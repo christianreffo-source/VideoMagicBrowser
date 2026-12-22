@@ -28,6 +28,10 @@ export type Socio = Firma & {
   motivoCessazione?: string
   disciplina?: string
   gruppo?: Gruppo // junior (bambini) o adulti: decide la scala dei gradi
+  gradoDichiarato?: string // grado noto senza data d'esame
+  stageArmi?: string // stage di armi frequentati
+  consiglioDirettivo?: boolean
+  cessato?: boolean // non più socio, anche senza data di cessazione
   tipoCertificato: TipoCertificato
   scadenzaCertificato: string // YYYY-MM-DD, vuoto se assente
   scadenzaQuota: string // rinnovo quota associativa
@@ -134,8 +138,20 @@ export type Impostazioni = {
   promemoria?: RegolaPromemoria[]
 }
 
-const scala = (suffisso: string) => [...Array.from({ length: 7 }, (_, i) => `${i + 1}° Ji${suffisso}`), 'Cintura nera']
-export const GRADI_PREDEFINITI: Record<Gruppo, string[]> = { adulti: scala(''), junior: scala(' giallo') }
+export const PRIMO_DUAN = '1° Duan (cintura nera)'
+const numeri = (da: number, a: number) => Array.from({ length: a - da + 1 }, (_, i) => da + i)
+export const GRADI_PREDEFINITI: Record<Gruppo, string[]> = {
+  // La cintura gialla è il quarto passaggio dei gradi gialli.
+  junior: [
+    ...numeri(1, 3).map((n) => `${n}° Ji verde`),
+    ...numeri(1, 3).map((n) => `${n}° Ji giallo`),
+    'Cintura gialla',
+    ...numeri(5, 7).map((n) => `${n}° Ji giallo`),
+    'Cintura nera',
+  ],
+  adulti: [...numeri(1, 7).map((n) => `${n}° Ji`), PRIMO_DUAN, ...numeri(2, 9).map((n) => `${n}° Duan`)],
+}
+export const CINTURA_BIANCA = 'Cintura bianca'
 export const ETICHETTA_GRUPPO: Record<Gruppo, string> = { junior: 'Junior', adulti: 'Adulti' }
 
 export const PROMEMORIA_PREDEFINITI: RegolaPromemoria[] = [
@@ -333,7 +349,7 @@ export const nomeCompleto = (s: Pick<Socio, 'nome' | 'cognome'>) => `${s.nome} $
 
 // ---------- Libro soci ed esami ----------
 
-export const attivo = (s: Socio) => !s.dataCessazione || s.dataCessazione > oggiISO()
+export const attivo = (s: Socio) => !s.cessato && (!s.dataCessazione || s.dataCessazione > oggiISO())
 
 export const ETICHETTA_QUALIFICA: Record<QualificaSocio, string> = {
   ordinario: 'Ordinario',
@@ -357,15 +373,6 @@ export const prossimoNumero = (soci: Socio[]) => Math.max(0, ...soci.map((s) => 
 // Esami di un socio, dal più recente.
 export const esamiDi = (dati: Dati, socioId: string) =>
   dati.esami.filter((e) => e.socioId === socioId).sort((a, b) => b.data.localeCompare(a.data))
-
-// Grado attuale per disciplina: l'ultimo esame superato.
-export const gradiAttuali = (dati: Dati, socioId: string) => {
-  const gradi = new Map<string, Esame>()
-  for (const e of esamiDi(dati, socioId)) {
-    if (e.esito === 'superato' && !gradi.has(e.disciplina)) gradi.set(e.disciplina, e)
-  }
-  return [...gradi.values()]
-}
 
 export const tutteLeScadenze = (dati: Dati): Scadenza[] => {
   const out: Scadenza[] = []
@@ -536,17 +543,28 @@ export const scalaGradi = (imp: Impostazioni, g: Gruppo) => (imp.gradi?.[g]?.len
 // Gruppo indicato nella scheda; se manca si deduce dall'età.
 export const gruppoDi = (s: Socio): Gruppo => s.gruppo ?? ((eta(s.dataNascita) ?? 99) < 14 ? 'junior' : 'adulti')
 
+// Grado attuale: il più alto tra gli esami superati e quello scritto in scheda.
+export const gradoAttualeDi = (dati: Dati, s: Socio): { grado: string; data?: string } | null => {
+  const ordine = [CINTURA_BIANCA, ...scalaGradi(dati.impostazioni, 'junior'), ...scalaGradi(dati.impostazioni, 'adulti')]
+  const candidati: { grado: string; data?: string }[] = esamiDi(dati, s.id).filter((e) => e.esito === 'superato')
+  if (s.gradoDichiarato) candidati.push({ grado: s.gradoDichiarato })
+  let migliore: { grado: string; data?: string } | null = null
+  for (const c of candidati) {
+    // A parità di grado resta l'esame, che ha la data.
+    if (!migliore || ordine.indexOf(c.grado) > ordine.indexOf(migliore.grado)) migliore = c
+  }
+  return migliore
+}
+
 // Il grado che l'allievo dovrebbe sostenere al prossimo esame.
 export const prossimoGrado = (dati: Dati, s: Socio): string => {
   const lista = scalaGradi(dati.impostazioni, gruppoDi(s))
-  const superati = esamiDi(dati, s.id).filter((e) => e.esito === 'superato')
-  if (superati.length === 0) return lista[0] ?? ''
-  // Il grado più alto raggiunto, in qualunque scala (un junior passato agli adulti).
-  const tutti = [...scalaGradi(dati.impostazioni, 'junior'), ...scalaGradi(dati.impostazioni, 'adulti')]
-  const ultimo = [...superati].sort((a, b) => b.data.localeCompare(a.data))[0]!
-  const i = lista.indexOf(ultimo.grado)
+  const attuale = gradoAttualeDi(dati, s)?.grado
+  if (!attuale || attuale === CINTURA_BIANCA) return lista[0] ?? ''
+  const i = lista.indexOf(attuale)
   if (i >= 0) return lista[i + 1] ?? ''
-  return tutti.includes(ultimo.grado) ? lista[0] ?? '' : ''
+  // Grado di un'altra scala (un junior passato agli adulti): si riparte dal primo.
+  return scalaGradi(dati.impostazioni, 'junior').includes(attuale) ? lista[0] ?? '' : ''
 }
 
 // ---------- Dati di esempio ----------
@@ -607,7 +625,7 @@ export const datiEsempio = (): Dati => {
     esami: [
       esame(g, -1500, '6° Ji'),
       esame(g, -800, '7° Ji'),
-      esame(g, -60, 'Cintura nera'),
+      esame(g, -60, PRIMO_DUAN),
       esame(m, -400, '2° Ji giallo'),
       esame(m, -150, '3° Ji giallo'),
       esame(sa, -200, '4° Ji'),
