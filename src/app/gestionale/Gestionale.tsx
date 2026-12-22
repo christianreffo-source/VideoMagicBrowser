@@ -1420,16 +1420,23 @@ function SezioneEsami({ dati, aggiorna }: PropsSezione) {
   const [importa, setImporta] = useState(false)
   const [cerca, setCerca] = useState('')
   const [disciplina, setDisciplina] = useState('')
+  const [filtro, setFiltro] = useState<FiltroSoci>('attivi')
   const perId = new Map(dati.soci.map((s) => [s.id, s]))
   const discipline = [...new Set(dati.esami.map((e) => e.disciplina).filter(Boolean))].sort()
+  // Esami di allievi attivi, storici (non più attivi) o di tutti.
+  const delFiltro = (e: Esame, f: FiltroSoci) => {
+    const s = perId.get(e.socioId)
+    return f === 'tutti' || (f === 'attivi' ? !!s && attivo(s) : !!s && !attivo(s))
+  }
   const lista = dati.esami
+    .filter((e) => delFiltro(e, filtro))
     .filter((e) => !disciplina || e.disciplina === disciplina)
     .filter((e) => {
       const s = perId.get(e.socioId)
       return `${s ? nomeCompleto(s) : ''} ${s?.cognome ?? ''} ${e.grado}`.toLowerCase().includes(cerca.toLowerCase())
     })
     .sort((a, b) => b.data.localeCompare(a.data))
-  const quest = dati.esami.filter((e) => e.data.startsWith(String(new Date().getFullYear())) && e.esito === 'superato').length
+  const quest = lista.filter((e) => e.data.startsWith(String(new Date().getFullYear())) && e.esito === 'superato').length
 
   const salva = (e: Esame) => {
     aggiorna((d) => ({ ...d, esami: e.id ? d.esami.map((x) => (x.id === e.id ? e : x)) : [...d.esami, { ...e, id: nuovoId() }] }))
@@ -1439,6 +1446,23 @@ function SezioneEsami({ dati, aggiorna }: PropsSezione) {
   return (
     <div>
       <Barra>
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-stone-200/60 p-1">
+          {(
+            [
+              ['attivi', 'Attivi'],
+              ['cessati', 'Storici'],
+              ['tutti', 'Tutti'],
+            ] as const
+          ).map(([k, l]) => (
+            <button
+              key={k}
+              className={`rounded-md px-3 py-1.5 text-sm font-semibold ${filtro === k ? 'bg-white text-stone-900 shadow' : 'text-stone-600'}`}
+              onClick={() => setFiltro(k)}
+            >
+              {l} ({dati.esami.filter((e) => delFiltro(e, k)).length})
+            </button>
+          ))}
+        </div>
         <input className={`${inputBase} w-full max-w-xs`} placeholder="Cerca allievo o grado…" value={cerca} onChange={(e) => setCerca(e.target.value)} />
         {discipline.length > 1 ? (
           <select className={select} value={disciplina} onChange={(e) => setDisciplina(e.target.value)}>
@@ -1449,7 +1473,7 @@ function SezioneEsami({ dati, aggiorna }: PropsSezione) {
           </select>
         ) : null}
         <span className="text-sm text-stone-600">
-          {dati.esami.length} esami registrati · {quest} superati quest&apos;anno
+          {lista.length} esami · {quest} superati quest&apos;anno
         </span>
         <div className="ml-auto flex gap-2">
           <button className={btnSecondario} onClick={() => setImporta(true)}>
@@ -1461,7 +1485,13 @@ function SezioneEsami({ dati, aggiorna }: PropsSezione) {
         </div>
       </Barra>
       {lista.length === 0 ? (
-        <Vuoto testo="Nessun esame registrato. Puoi importare lo storico degli esami da un file Excel." />
+        <Vuoto
+          testo={
+            dati.esami.length === 0
+              ? 'Nessun esame registrato. Puoi importare lo storico degli esami da un file Excel.'
+              : 'Nessun esame con questi filtri.'
+          }
+        />
       ) : (
         <Tabella intestazioni={['Data', 'Allievo', 'Grado', 'Esito', 'Esaminatore', '']}>
           {lista.map((e) => {
