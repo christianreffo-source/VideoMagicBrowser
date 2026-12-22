@@ -552,7 +552,7 @@ export const scaricaFile = (nome: string, contenuto: string, tipo: string) => {
 export const scalaGradi = (imp: Impostazioni, g: Gruppo) => (imp.gradi?.[g]?.length ? imp.gradi[g]! : GRADI_PREDEFINITI[g])
 
 // Gruppo indicato nella scheda; se manca si deduce dall'età.
-export const gruppoDi = (s: Socio): Gruppo => s.gruppo ?? ((eta(s.dataNascita) ?? 99) < 14 ? 'junior' : 'adulti')
+export const gruppoDi = (s: Socio): Gruppo => s.gruppo ?? ((eta(s.dataNascita) ?? 99) < 13 ? 'junior' : 'adulti')
 
 // Grado attuale: il più alto tra gli esami superati e quello scritto in scheda.
 export const gradoAttualeDi = (dati: Dati, s: Socio): { grado: string; data?: string } | null => {
@@ -614,7 +614,7 @@ export const datiEsempio = (): Dati => {
     s.qualifica = i === 0 ? 'istruttore' : 'ordinario'
     s.dataAmmissione = t(-365 * (5 - i))
     s.disciplina = 'Karate'
-    s.gruppo = (eta(s.dataNascita) ?? 99) < 18 ? 'junior' : 'adulti'
+    s.gruppo = (eta(s.dataNascita) ?? 99) < 13 ? 'junior' : 'adulti'
     if ((eta(s.dataNascita) ?? 99) < 18) s.tutore = `Genitore di ${s.nome}`
   })
   const esame = (socio: Socio, giorni: number, grado: string, esito: EsitoEsame = 'superato'): Esame => ({
