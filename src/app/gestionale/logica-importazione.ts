@@ -128,7 +128,7 @@ export const leggiFile = async (file: File): Promise<Foglio[]> => {
   if (/\.xls$/i.test(file.name)) {
     throw new Error('Il formato .xls (Excel 97-2003) non è supportato: da Excel usa "Salva con nome" → "Cartella di lavoro Excel (.xlsx)"')
   }
-  const { default: leggiExcel } = await import('read-excel-file/browser')
+  const { default: leggiExcel } = await import('read-excel-file/universal-single-thread')
   const fogli = await leggiExcel(file)
   return fogli.map((f) => ({ nome: f.sheet, righe: f.data as Cella[][] }))
 }

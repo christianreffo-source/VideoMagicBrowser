@@ -4,7 +4,7 @@ import Gestionale from '../../src/app/gestionale/Gestionale'
 import { Archivio } from '../../src/app/gestionale/archivio'
 import { Dati, datiEsempio, normalizza } from '../../src/app/gestionale/lib'
 
-const CHIAVE = 'gestionale-demo-5'
+const CHIAVE = 'gestionale-demo-6'
 // Nella cornice della demo le finestre di conferma sono bloccate: si conferma sempre.
 window.confirm = () => true
 window.alert = (m?: unknown) => console.log(m)
