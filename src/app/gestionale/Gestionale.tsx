@@ -1421,11 +1421,13 @@ function SezioneEsami({ dati, aggiorna }: PropsSezione) {
   const [cerca, setCerca] = useState('')
   const [disciplina, setDisciplina] = useState('')
   const [filtro, setFiltro] = useState<FiltroSoci>('attivi')
+  const [gruppo, setGruppo] = useState<Gruppo | ''>('')
   const perId = new Map(dati.soci.map((s) => [s.id, s]))
   const discipline = [...new Set(dati.esami.map((e) => e.disciplina).filter(Boolean))].sort()
   // Esami di allievi attivi, storici (non più attivi) o di tutti.
   const delFiltro = (e: Esame, f: FiltroSoci) => {
     const s = perId.get(e.socioId)
+    if (gruppo && (!s || gruppoDi(s) !== gruppo)) return false
     return f === 'tutti' || (f === 'attivi' ? !!s && attivo(s) : !!s && !attivo(s))
   }
   const lista = dati.esami
@@ -1463,6 +1465,11 @@ function SezioneEsami({ dati, aggiorna }: PropsSezione) {
             </button>
           ))}
         </div>
+        <select className={select} value={gruppo} onChange={(e) => setGruppo(e.target.value as Gruppo | '')}>
+          <option value="">Junior e adulti</option>
+          <option value="junior">Solo junior</option>
+          <option value="adulti">Solo adulti</option>
+        </select>
         <input className={`${inputBase} w-full max-w-xs`} placeholder="Cerca allievo o grado…" value={cerca} onChange={(e) => setCerca(e.target.value)} />
         {discipline.length > 1 ? (
           <select className={select} value={disciplina} onChange={(e) => setDisciplina(e.target.value)}>
