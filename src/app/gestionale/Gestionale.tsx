@@ -2261,7 +2261,7 @@ function SezionePromemoria({ dati, setDati, api }: { dati: Dati; setDati: (d: Da
 
 function SezioneModulo({ api }: { api: string }) {
   const base = typeof window !== 'undefined' ? new URL(api, window.location.href).href.replace(/api\.php.*$/, '') : ''
-  const codice = `<iframe src="${base}modulo.html" title="Richiedi informazioni" style="width:100%;max-width:560px;height:900px;border:0" loading="lazy"></iframe>`
+  const codice = `<iframe src="${base}modulo.html" title="Richiedi informazioni" style="display:block;width:100%;max-width:560px;height:900px;margin:0 auto;border:0" loading="lazy"></iframe>`
   const [copiato, setCopiato] = useState(false)
   return (
     <section className="rounded-xl border border-stone-200 bg-white p-5">
