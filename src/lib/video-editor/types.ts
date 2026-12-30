@@ -48,6 +48,33 @@ export interface AudioSettings {
   }
 }
 
+export type ExportPresetId = 'original' | 'ig-reel' | 'ig-post' | 'ig-square'
+
+/** How a different aspect ratio is filled: crop to fill, or blurred bands. */
+export type FitMode = 'crop' | 'blur'
+
+export interface ExportPreset {
+  id: ExportPresetId
+  label: string
+  /** Output size; null keeps the source size. */
+  width: number | null
+  height: number | null
+}
+
+export const EXPORT_PRESETS: ExportPreset[] = [
+  { id: 'original', label: 'Originale (stessa risoluzione)', width: null, height: null },
+  { id: 'ig-reel', label: 'Instagram Reel / Storia · 9:16 · 1080×1920', width: 1080, height: 1920 },
+  { id: 'ig-post', label: 'Instagram Post verticale · 4:5 · 1080×1350', width: 1080, height: 1350 },
+  { id: 'ig-square', label: 'Instagram Post quadrato · 1:1 · 1080×1080', width: 1080, height: 1080 },
+]
+
+export interface ExportFormat {
+  preset: ExportPresetId
+  fit: FitMode
+}
+
+export const DEFAULT_FORMAT: ExportFormat = { preset: 'original', fit: 'blur' }
+
 export const DEFAULT_LOGO: LogoSettings = {
   enabled: false,
   file: null,

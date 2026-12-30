@@ -19,7 +19,12 @@ import {
 } from '@/lib/video-editor/subtitles'
 import {
   DEFAULT_AUDIO,
+  DEFAULT_FORMAT,
   DEFAULT_LOGO,
+  EXPORT_PRESETS,
+  type ExportFormat,
+  type ExportPresetId,
+  type FitMode,
   type AudioSettings,
   type LogoSettings,
   type LogoPosition,
@@ -64,6 +69,7 @@ export default function VideoEditor() {
   /** Subtitle cues, timed against the ORIGINAL video. */
   const [cues, setCues] = useState<Cue[]>([])
   const [burnSubs, setBurnSubs] = useState(true)
+  const [format, setFormat] = useState<ExportFormat>(DEFAULT_FORMAT)
   const [subDevice, setSubDevice] = useState<'webgpu' | 'wasm' | null>(null)
   const [subMsg, setSubMsg] = useState('')
 
@@ -206,6 +212,7 @@ export default function VideoEditor() {
           burnSubs && cues.length > 0
             ? toSrt(remapCuesToEdit(cues, scenes))
             : null,
+        format,
       })
       setResultUrl(URL.createObjectURL(blob))
       setStatus('done')
@@ -727,6 +734,50 @@ export default function VideoEditor() {
         {/* Step 6: export */}
         {scenes.length > 0 && (
           <Section title="6 · Esporta">
+            <div className="mb-4 flex flex-wrap items-center gap-4 text-sm">
+              <label>
+                Formato
+                <select
+                  value={format.preset}
+                  disabled={busy}
+                  onChange={(e) =>
+                    setFormat({
+                      ...format,
+                      preset: e.target.value as ExportPresetId,
+                    })
+                  }
+                  className="ml-2 rounded bg-neutral-800 px-2 py-1 text-sm"
+                >
+                  {EXPORT_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {format.preset !== 'original' && (
+                <label>
+                  Adattamento
+                  <select
+                    value={format.fit}
+                    disabled={busy}
+                    onChange={(e) =>
+                      setFormat({ ...format, fit: e.target.value as FitMode })
+                    }
+                    className="ml-2 rounded bg-neutral-800 px-2 py-1 text-sm"
+                  >
+                    <option value="blur">Video intero + sfondo sfocato</option>
+                    <option value="crop">Ritaglia per riempire</option>
+                  </select>
+                </label>
+              )}
+            </div>
+            {format.preset !== 'original' && (
+              <p className="mb-4 text-xs text-neutral-500">
+                Ricompressione ottimizzata per Instagram: H.264 High, 30 fps,
+                max 5&nbsp;Mbit/s, audio AAC 128&nbsp;kbit/s.
+              </p>
+            )}
             <button
               onClick={handleExport}
               disabled={busy || includedCount === 0}
@@ -744,7 +795,11 @@ export default function VideoEditor() {
                 />
                 <a
                   href={resultUrl}
-                  download="ai-edit.mp4"
+                  download={
+                    format.preset === 'original'
+                      ? 'ai-edit.mp4'
+                      : `ai-edit-${format.preset}.mp4`
+                  }
                   className="mt-3 inline-block rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium hover:bg-indigo-500"
                 >
                   Scarica MP4

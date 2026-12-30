@@ -1,6 +1,12 @@
 import { fetchFile } from '@ffmpeg/util'
 import { getFFmpeg } from './ffmpegClient'
-import type { AudioSettings, LogoSettings, Scene } from './types'
+import {
+  EXPORT_PRESETS,
+  type AudioSettings,
+  type ExportFormat,
+  type LogoSettings,
+  type Scene,
+} from './types'
 
 export interface ExportOptions {
   inputName: string
@@ -15,6 +21,8 @@ export interface ExportOptions {
    * into the picture with libass.
    */
   burnSubtitlesSrt?: string | null
+  /** Output size/encoding preset (e.g. Instagram). Defaults to original. */
+  format?: ExportFormat
 }
 
 export const SUBS_FILE = 'subs.srt'
@@ -100,23 +108,56 @@ export function buildExportCommand(opts: ExportOptions): BuiltCommand {
     `${concatInputs}concat=n=${selected.length}:v=1:a=1[vbase][abase]`,
   )
 
-  // 2. video: optional logo overlay
+  // 2. video: optional reframe to a social format (before logo/subtitles so
+  //    those are placed in the final frame)
+  const preset =
+    EXPORT_PRESETS.find((p) => p.id === (opts.format?.preset ?? 'original')) ??
+    EXPORT_PRESETS[0]!
+  const social = preset.width != null && preset.height != null
   let videoOut = '[vbase]'
+  if (social) {
+    const W = preset.width!
+    const H = preset.height!
+    if (opts.format?.fit === 'crop') {
+      filters.push(
+        `[vbase]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=30[vfmt]`,
+      )
+    } else {
+      // Fit the whole picture, filling the empty bands with a blurred copy.
+      filters.push(`[vbase]split=2[vbg][vfg]`)
+      filters.push(
+        `[vbg]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=20:2[vbgb]`,
+      )
+      filters.push(
+        `[vfg]scale=${W}:${H}:force_original_aspect_ratio=decrease[vfgs]`,
+      )
+      filters.push(
+        `[vbgb][vfgs]overlay=(W-w)/2:(H-h)/2,setsar=1,fps=30[vfmt]`,
+      )
+    }
+    videoOut = '[vfmt]'
+  }
+  const frameWidth = social ? preset.width! : videoWidth
+
+  // 3. video: optional logo overlay
   if (logoIndex >= 0) {
-    const logoW = Math.max(8, Math.round((videoWidth * logo.scalePercent) / 100))
+    const logoW = Math.max(8, Math.round((frameWidth * logo.scalePercent) / 100))
     filters.push(
       `[${logoIndex}:v]scale=${logoW}:-1,format=rgba,colorchannelmixer=aa=${logo.opacity}[logo]`,
     )
     filters.push(
-      `[vbase][logo]overlay=${overlayXY(logo.position, logo.margin)}:format=auto[vout]`,
+      `${videoOut}[logo]overlay=${overlayXY(logo.position, logo.margin)}:format=auto[vout]`,
     )
     videoOut = '[vout]'
   }
 
-  // 2b. video: optional burned-in subtitles (libass, self-hosted font)
+  // 3b. video: optional burned-in subtitles (libass, self-hosted font).
+  //     libass scales SRT text with frame height, so tall formats need a
+  //     smaller nominal size to keep lines within the width.
   if (opts.burnSubtitlesSrt) {
-    const style =
-      'FontName=DejaVu Sans,FontSize=18,Bold=1,Outline=2,Shadow=0,BorderStyle=1,MarginV=22'
+    const fontSize =
+      preset.id === 'ig-reel' ? 10 : preset.id === 'ig-post' ? 13 : preset.id === 'ig-square' ? 14 : 18
+    const style = `FontName=DejaVu Sans,FontSize=${fontSize},Bold=1,Outline=2,Shadow=0,BorderStyle=1,MarginV=${social ? 40 : 22}`
     filters.push(
       `${videoOut}subtitles=filename=${SUBS_FILE}:fontsdir=${FONT_DIR}:force_style='${style}'[vsub]`,
     )
@@ -167,21 +208,34 @@ export function buildExportCommand(opts: ExportOptions): BuiltCommand {
 
   // ---- encoding ----
   const outputName = 'output.mp4'
-  args.push(
-    '-c:v',
-    'libx264',
-    '-preset',
-    'ultrafast',
-    '-pix_fmt',
-    'yuv420p',
-    '-c:a',
-    'aac',
-    '-b:a',
-    '192k',
-    '-movflags',
-    '+faststart',
-    outputName,
-  )
+  if (social) {
+    // Instagram-friendly: H.264 High, 30 fps, capped bitrate, AAC 44.1 kHz.
+    args.push(
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-profile:v', 'high',
+      '-crf', '23',
+      '-maxrate', '5M',
+      '-bufsize', '10M',
+      '-pix_fmt', 'yuv420p',
+      '-r', '30',
+      '-c:a', 'aac',
+      '-b:a', '128k',
+      '-ar', '44100',
+      '-movflags', '+faststart',
+      outputName,
+    )
+  } else {
+    args.push(
+      '-c:v', 'libx264',
+      '-preset', 'ultrafast',
+      '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac',
+      '-b:a', '192k',
+      '-movflags', '+faststart',
+      outputName,
+    )
+  }
 
   return { args, outputName, inputs }
 }
