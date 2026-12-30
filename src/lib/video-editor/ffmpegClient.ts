@@ -1,5 +1,6 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg'
 import { toBlobURL } from '@ffmpeg/util'
+import { assetUrl } from './assetPath'
 
 /**
  * Single-threaded FFmpeg.wasm core, self-hosted under /public/ffmpeg and
@@ -14,7 +15,7 @@ import { toBlobURL } from '@ffmpeg/util'
  * scripts/copy-ffmpeg-core.mjs (wired into the predev/prebuild npm scripts),
  * so there is no runtime dependency on an external CDN.
  */
-const BASE_URL = '/ffmpeg'
+const BASE_URL = assetUrl('/ffmpeg')
 
 let ffmpeg: FFmpeg | null = null
 let loadPromise: Promise<FFmpeg> | null = null

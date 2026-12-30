@@ -1,5 +1,6 @@
 import { fetchFile } from '@ffmpeg/util'
 import { getFFmpeg } from './ffmpegClient'
+import { assetUrl } from './assetPath'
 import {
   EXPORT_PRESETS,
   type AudioSettings,
@@ -258,7 +259,10 @@ export async function runExport(opts: ExportOptions): Promise<Blob> {
     await ffmpeg.writeFile(SUBS_FILE, opts.burnSubtitlesSrt)
     await ffmpeg.createDir(FONT_DIR).catch(() => {}) // may already exist
     for (const f of FONT_FILES) {
-      await ffmpeg.writeFile(`${FONT_DIR}/${f}`, await fetchFile(`/fonts/${f}`))
+      await ffmpeg.writeFile(
+        `${FONT_DIR}/${f}`,
+        await fetchFile(assetUrl(`/fonts/${f}`)),
+      )
     }
   }
 

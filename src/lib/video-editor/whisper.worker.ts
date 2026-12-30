@@ -10,6 +10,7 @@ import {
   env,
   type AutomaticSpeechRecognitionPipeline,
 } from '@huggingface/transformers'
+import { assetUrl } from './assetPath'
 
 const MODEL_ID = 'onnx-community/whisper-base'
 
@@ -17,7 +18,7 @@ const MODEL_ID = 'onnx-community/whisper-base'
 // scripts/copy-ffmpeg-core.mjs), so only the model weights come from the Hub.
 env.allowLocalModels = false
 if (env.backends.onnx.wasm) {
-  env.backends.onnx.wasm.wasmPaths = '/ort/'
+  env.backends.onnx.wasm.wasmPaths = assetUrl('/ort/')
 }
 
 type InMessage = { type: 'transcribe'; audio: Float32Array; language: string }
