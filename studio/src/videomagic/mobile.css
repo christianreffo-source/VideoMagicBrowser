@@ -1,0 +1,50 @@
+/* VideoMagic — phones and tablets: finger-sized targets, nothing cut off. */
+@media (pointer: coarse) {
+  /* A pull down must scroll, never reload the page and lose the work. */
+  html, body { overscroll-behavior: none; }
+  button, a, label, select { touch-action: manipulation; }
+  /* Larger touch areas around small icons, same drawing. */
+  :root .popover-close { width: 32px; height: 32px; }
+  .popover-close::after, .asset-row-wrap .asset-delete::after { content: ""; position: absolute; inset: -7px; }
+  .vm-director select { min-height: 38px; font-size: 13px; }
+  .vm-director fieldset button { min-height: 38px; font-size: 12.5px; }
+  .vm-director-check, .vm-instagram-framing label, .vm-master-audio label { min-height: 34px; font-size: 13px; }
+  .vm-director input[type="checkbox"], .vm-instagram-framing input, .vm-master-audio input { width: 20px; height: 20px; }
+  .vm-director li button { min-height: 38px; }
+}
+@media (hover: none) and (pointer: coarse) {
+  /* No keyboard, no shortcuts to read. */
+  :root .shortcut-guide { display: none; }
+}
+/* iPhone zooms the page when a field with small text gets the focus. */
+@supports (-webkit-touch-callout: none) {
+  :root :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select) { font-size: 16px; }
+}
+@media (max-width: 1279px) {
+  :root .mobile-sheet-nav .mobile-sheet-tabs button { flex: none; white-space: nowrap; overflow-wrap: normal; }
+  .mobile-sheet-nav > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root .mobile-sheet-nav .mobile-sheet-nav-actions { flex: none; }
+  :root .mobile-sheet-nav .mobile-sheet-close { flex: none; width: 40px; height: 40px; }
+  :root .app-shell .track-labels .track-name-button { min-width: 0; overflow: hidden; }
+  :root .app-shell .track-labels .track-name-button span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 760px) {
+  :root .app-shell .timeline { --mobile-track-label-width: 122px; }
+  :root .app-shell .timeline .timeline-board { grid-template-columns: var(--mobile-track-label-width) minmax(0, 1fr); }
+  :root .app-shell .track-labels div { gap: 0; padding: 0 4px 0 2px; }
+  :root .app-shell .track-labels button:not(.track-name-button) { flex: none; width: 28px; height: 38px; }
+  :root .app-shell .track-labels .track-name-button { flex: 1; width: auto; height: 38px; padding: 0 2px; justify-content: flex-start; text-align: left; font-size: 11px; }
+  :root .mobile-asset-actions > div { min-width: 0; grid-column: 1 / -1; }
+  :root .mobile-asset-actions button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 5px 10px; line-height: 1.25; white-space: normal; }
+  :root .app-shell .topbar .export-button-label { display: none; }
+  :root .app-shell .tool-rail .rail-tool span { max-width: 100%; font-size: 10px; letter-spacing: -.03em; text-overflow: clip; }
+}
+/* Phone on its side: give the timeline room for two tracks. */
+@media (min-width: 761px) and (max-width: 1279px) and (max-height: 540px) {
+  :root .app-shell { --timeline-panel-height: var(--studio-timeline-size, clamp(120px, 39dvh, 190px)); grid-template-rows: var(--studio-header-height) minmax(0, 1fr) var(--timeline-panel-height); }
+  :root .app-shell .timeline { --timeline-track-row-height: 38px; }
+  :root .mobile-sheet-nav .mobile-sheet-tabs button { padding: 4px 7px; font-size: 11.5px; }
+  .mobile-sheet-nav > strong { font-size: 12px; }
+  :root .app-shell .topbar .autosave { display: none; }
+  .vm-models { max-height: calc(100dvh - 12px); padding: 14px 18px; }
+}
