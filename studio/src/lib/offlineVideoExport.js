@@ -259,6 +259,7 @@ function disposeItem(item) {
   }
   item.visual = item.cutoutVisual = item.temporalMaskCache = item.depthCache = item.sequentialFrames = null;
   item.sequentialAttempted = false;
+  item.heldTime = null;
 }
 
 async function readSequentialFrame(item, options, range, canvas) {
@@ -315,7 +316,12 @@ async function renderCompositionAt(context, canvas, prepared, options, time) {
     if (decoded) frameVisual = decoded;
     else {
       sourceTime = Math.min(Math.max(0, (item.visual.duration || 0) - 0.04), sourceTime);
-      await seekVideoFrame(item.visual, sourceTime, undefined, options.signal);
+      // VideoMagic: past the end of a clip the picture is held. Seeking to the
+      // same time again presents no new frame and waited 500 ms every time.
+      if (item.heldTime !== sourceTime) {
+        await seekVideoFrame(item.visual, sourceTime, undefined, options.signal);
+        item.heldTime = sourceTime;
+      }
     }
   }
   const vision = resolveVisionAnalysisAtTime(item.segment.vision || null, sourceTime);
