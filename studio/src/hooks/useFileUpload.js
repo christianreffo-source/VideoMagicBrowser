@@ -1,3 +1,4 @@
+import { createTranslator, getStoredLanguage } from "../i18n.js"; // VideoMagic
 import { issueGroup } from "../lib/editorAnalyticsEvents.js";
 import { editorAnalytics } from "../lib/editorAnalytics.js";
 import { useCallback } from "react";
@@ -31,7 +32,7 @@ export function useFileUpload(deps) {
       if (decodedMedia?.file === file) {
         const { width, height, duration, peaks } = decodedMedia;
         if (type === "image") return { ...asset, width, height, meta: `${width} x ${height}` };
-        if (type === "audio") return { ...asset, duration, peaks, meta: `音频 · ${formatTime(duration)}` };
+        if (type === "audio") return { ...asset, duration, peaks, meta: `${createTranslator(getStoredLanguage() || "en")("assetAudio")} · ${formatTime(duration)}` };
       }
       return asset;
     });
@@ -55,7 +56,7 @@ export function useFileUpload(deps) {
       };
       if (asset.blob === decodedMedia?.file && asset.type !== "video") return reportImport();
       if (asset.type === "audio") {
-        decodeWaveform(asset.blob, 96).then((decoded) => update(asset.id, { meta: `音频 · ${formatTime(decoded.duration)}`, duration: decoded.duration, peaks: decoded.peaks }))
+        decodeWaveform(asset.blob, 96).then((decoded) => update(asset.id, { meta: `${createTranslator(getStoredLanguage() || "en")("assetAudio")} · ${formatTime(decoded.duration)}`, duration: decoded.duration, peaks: decoded.peaks }))
           .then(() => reportImport())
           .catch(() => { reportImport(false); update(asset.id, { meta: "音频读取失败", mediaUnavailable: true }); });
         return;

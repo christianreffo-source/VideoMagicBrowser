@@ -1,3 +1,4 @@
+import { advancedMaskUrl, isAdvancedMask } from "../videomagic/masks.js"; // VideoMagic
 import { MAX_TIMELINE_DURATION_SECONDS, MIN_VISUAL_SEGMENT_SECONDS } from "../config/editor.js";
 import { COLOR_GRADE_KEYFRAME_KEYS, normalizeColorGradeProperty } from "./colorGrade.js";
 
@@ -336,6 +337,7 @@ export function getVisualMaskSvgDataUrl(mask = {}, frame = {}) {
   const height = Math.max(1, Math.round(Number(frame.height) || 1));
   const geometry = getVisualMaskGeometry(mask, { width, height });
   const feather = getVisualMaskFeatherPixels(mask, { width, height });
+  if (isAdvancedMask(mask)) return advancedMaskUrl(mask, width, height, geometry, feather); // VideoMagic
   if (!feather && !mask.inverted) return "";
   const x = geometry.centerX - geometry.width / 2;
   const y = geometry.centerY - geometry.height / 2;

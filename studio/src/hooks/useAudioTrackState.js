@@ -1,9 +1,11 @@
+import { getStoredLanguage } from "../i18n.js"; // VideoMagic
+import { defaultVoice } from "../videomagic/voices.js"; // VideoMagic
 import { useCallback, useRef, useState } from "react";
 
 import { DEFAULT_TIMELINE_DURATION_SECONDS, VOICES } from "../config/editor.js";
 
 export function useAudioTrackState() {
-  const [selectedVoiceId, setSelectedVoiceId] = useState(VOICES[0].id);
+  const [selectedVoiceId, setSelectedVoiceId] = useState(() => defaultVoice(VOICES, getStoredLanguage()).id);
   const [speed, setSpeed] = useState(VOICES[0].defaultSpeed ?? 1);
   const [volume, setVolume] = useState(1);
   const [audioSegments, setAudioSegmentsState] = useState([]);

@@ -1,3 +1,5 @@
+import { localizeUiMessage } from "../i18nMessageRuntime.js"; // VideoMagic
+import { defaultVoice } from "../videomagic/voices.js"; // VideoMagic
 import { issueGroup } from "../lib/editorAnalyticsEvents.js";
 import { editorAnalytics } from "../lib/editorAnalytics.js";
 import { useCallback, useRef, useState } from "react";
@@ -139,10 +141,11 @@ export function useProjectFiles(deps) {
 
   const handleNewProject = useCallback((options = {}) => {
     if (importingRef.current) return;
-    if (!options.confirmed && !window.confirm("新建工程将清空当前时间线，是否继续？")) return;
+    if (!options.confirmed && !window.confirm(localizeUiMessage("新建工程将清空当前时间线，是否继续？", deps.language))) return;
     deps.onProjectReplaced?.();
     commandStateRef.current = { schemaVersion: 1, revision: 0, appliedOperationIds: [] };
     deps.setScript(DEFAULT_SCRIPT); deps.setCaptionSegments(createCaptionSegments(DEFAULT_SCRIPT));
+    deps.setSelectedVoiceId(defaultVoice(VOICES, deps.language).id);
     deps.setSelectedSegmentId(""); deps.clearImageTrack(""); deps.clearAudioTrack("");
     deps.setVisualOverlaySegments([]); deps.setSelectedVisualOverlayId("");
     deps.clearSourceAudioTrack(""); deps.clearMusicTrack(""); deps.setStickerSegments([]); deps.setEffectClips([]);

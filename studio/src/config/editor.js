@@ -162,7 +162,7 @@ export const VOICES = [
     name: "Riccardo",
     language: "Italiano",
     detail: "Piper ONNX · Italiano · x_low",
-    gender: "Natural female",
+    gender: "Natural male",
     engine: "piper",
     badge: "ONNX",
     avatarUrl: "/assets/voice-avatars/it_IT-riccardo-x_low.webp",
