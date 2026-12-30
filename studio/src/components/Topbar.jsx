@@ -473,6 +473,7 @@ export function Topbar({
             className="export-button"
             type="button"
             aria-expanded={showExportMenu}
+            aria-label={exporting ? t("exporting") : t(exportSettings.mediaType === "audio" ? "audioExportTitle" : "exportVideo")}
             disabled={exporting}
             onClick={() => setShowExportMenu((open) => !open)}
           >

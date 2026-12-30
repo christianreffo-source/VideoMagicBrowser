@@ -69,6 +69,7 @@ import { useVoiceProfiles } from "./hooks/useVoiceProfiles.js";
 import { useAutoCaptions } from "./hooks/useAutoCaptions.js";
 import { useAutoEdit } from "./hooks/useAutoEdit.js";
 import { useSilenceRemoval } from "./hooks/useSilenceRemoval.js";
+import { KeepAwake } from "./videomagic/KeepAwake.jsx"; // VideoMagic
 import { useDirector } from "./videomagic/useDirector.js"; // VideoMagic
 import { useWebMcpEditor } from "./hooks/useWebMcpEditor.js";
 import { sampleEditorMedia } from "./lib/webMcpMediaSample.js";
@@ -376,6 +377,7 @@ export function App({ hostSession = null }) {
   };
   const shouldShowLanguageIntro = !uiLanguage;
   const requestFirstVisualGuide = () => {
+    if (window.matchMedia("(hover: none) and (pointer: coarse)").matches) return; // VideoMagic: it teaches mouse gestures
     const isMobile = window.matchMedia?.(FIRST_VISUAL_GUIDE_MOBILE_QUERY).matches ?? false;
     if (!canShowFirstVisualGuide({
       isMobile,
@@ -1836,7 +1838,8 @@ export function App({ hostSession = null }) {
   const director = useDirector({ // VideoMagic
     language: activeLanguage, visualSegments, projectVersion: historySignature, ratio,
     locked: Boolean(trackLocks.image || sourceAudioBlob && sourceAudioLinked !== false && trackLocks.source),
-    getSnapshot: getProjectSnapshot, getRuntime: getBrowserRuntimeProject, applyReview: applyBrowserReview,
+    getSnapshot: getProjectSnapshot, getRuntime: getBrowserRuntimeProject,
+    applyReview: (review, message) => { applyBrowserReview(review, message); if (isCompactViewport) changeMobilePanel(""); },
     rippleEditing, seekTo, t,
   });
   const isEditorBusy = () => Boolean(director.job.running || projectImportProgress || exporting || timelineClipDragRef.current || pointerAssetDragRef.current ||
@@ -2945,6 +2948,7 @@ export function App({ hostSession = null }) {
         canceling={exportPhase === t("exportCanceling")}
         t={t}
       />
+      <KeepAwake busy={exporting || ["generating", "captioning"].includes(status) || director.job.running || avatarJob.running || visionJob.running} />{/* VideoMagic */}
       {showFirstVisualGuide && !shouldShowLanguageIntro ? (
         <FirstVisualGuide
           language={activeLanguage}
