@@ -1,6 +1,7 @@
 // VideoMagic interface text. Languages without an entry fall back to English.
 export const VIDEOMAGIC_COPY = {
   en: {
+    vmFullscreenEnter: "Full screen", vmFullscreenExit: "Exit full screen", vmFullscreenFailed: "This browser did not allow full screen.", vmFullscreenIphone: "On iPhone: tap Share, then “Add to Home Screen”, and open VideoMagic from there.",
     vmDirector: "Auto director", vmDirectorHint: "Cuts and zooms on faces and gestures", vmDirectorIntro: "Watches and listens to your clips, then proposes an edit: it splits scenes, cuts pauses and dead time, and moves in on faces and gestures. Nothing changes until you apply it.",
     vmDirectorPace: "Pace", vmPace_calm: "Calm", vmPace_normal: "Balanced", vmPace_fast: "Fast", vmDirectorZoom: "Zoom", vmZoom_none: "None", vmZoom_gentle: "Gentle", vmZoom_normal: "Medium", vmZoom_strong: "Strong",
     vmDirectorLength: "Final length", vmDirectorAll: "Everything", vmDirectorBest: "Best {n} s", vmDirectorPauses: "Cut pauses between words", vmDirectorStill: "Cut stretches where nothing happens",
@@ -36,6 +37,7 @@ export const VIDEOMAGIC_COPY = {
     vmNormalize: "Even out loudness (−14 LUFS)", vmDuck: "Lower music under voices", vmMasterHint: "Applied to the exported file, not to the preview.",
   },
   it: {
+    vmFullscreenEnter: "Schermo intero", vmFullscreenExit: "Esci dallo schermo intero", vmFullscreenFailed: "Questo browser non ha permesso lo schermo intero.", vmFullscreenIphone: "Su iPhone: tocca Condividi, poi “Aggiungi alla schermata Home”, e apri VideoMagic da lì.",
     vmDirector: "Regista automatico", vmDirectorHint: "Tagli e zoom su volti e gesti", vmDirectorIntro: "Guarda e ascolta le tue clip, poi propone un montaggio: divide le scene, toglie pause e tempi morti e si avvicina a volti e gesti. Niente cambia finché non lo applichi.",
     vmDirectorPace: "Ritmo", vmPace_calm: "Calmo", vmPace_normal: "Equilibrato", vmPace_fast: "Veloce", vmDirectorZoom: "Zoom", vmZoom_none: "Nessuno", vmZoom_gentle: "Leggero", vmZoom_normal: "Medio", vmZoom_strong: "Forte",
     vmDirectorLength: "Durata finale", vmDirectorAll: "Tutto", vmDirectorBest: "Il meglio in {n} s", vmDirectorPauses: "Taglia le pause tra le parole", vmDirectorStill: "Taglia i momenti in cui non succede nulla",
