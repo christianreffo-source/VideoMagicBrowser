@@ -266,7 +266,7 @@ export function Topbar({
       {namingProject && completeProject ? <LocalProjectNameDialog language={activeLanguage}
         onClose={() => setNamingProject(false)} onSave={name => { setNamingProject(false); void completeProject.save(name); }} /> : null}
       <div className="project-cluster">
-        <img className="studio-brand" src="/icons/timeline-studio-icon.svg" alt="Timeline Studio" width="36" height="36" />
+        <img className="studio-brand" src="/icons/videomagic-icon.svg" alt="VideoMagic" width="36" height="36" />
         <IconButton label={t("collapseSidebar")} active={compactRail} onClick={() => setCompactRail((v) => !v)}>
           <SidebarSimple size={19} />
         </IconButton>
@@ -304,7 +304,7 @@ export function Topbar({
                   }}>
                     <div className="file-menu-heading">
                       <span>{t("projectMenuHeading")}</span>
-                      <small>Timeline Studio</small>
+                      <small>VideoMagic</small>
                     </div>
                     <button role="menuitem" className="file-menu-action file-menu-new" type="button" onClick={() => { setShowFileMenu(false); handleNewProject(); }}>
                       <span className="file-menu-icon"><FilePlus size={17} /></span>
@@ -554,7 +554,7 @@ export function Topbar({
                 <section ref={shortcutGuideRef} tabIndex={-1} className="shortcut-guide" aria-labelledby="shortcut-guide-title">
                   <div className="shortcut-guide-heading">
                     <strong id="shortcut-guide-title">{t("keyboardShortcuts")}</strong>
-                    <span>Timeline Studio</span>
+                    <span>VideoMagic</span>
                   </div>
                   <p>{t("keyboardShortcutsHint")}</p>
                   <dl>

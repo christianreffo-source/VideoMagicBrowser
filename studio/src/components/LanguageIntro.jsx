@@ -31,8 +31,8 @@ export function LanguageIntro({ closing, onChoose }) {
     >
       <div className="language-intro-card">
         <div className="language-intro-brand-row">
-          <img src="/icons/timeline-studio-icon.svg" width="36" height="36" alt="" />
-          <strong>Timeline Studio</strong>
+          <img src="/icons/videomagic-icon.svg" width="36" height="36" alt="" />
+          <strong>VideoMagic</strong>
           <RippleField />
         </div>
         <div className="language-grid">

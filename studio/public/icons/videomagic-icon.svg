@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="VideoMagic">
+  <!-- Original VideoMagic mark: a V built from two timeline clips, one of them cut, with a spark as the playhead. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3a1d6e"/><stop offset="1" stop-color="#150b2e"/></linearGradient>
+    <linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff5d8f"/><stop offset="1" stop-color="#ff8a5c"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffd166"/><stop offset="1" stop-color="#ff9f5a"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g transform="translate(256 256) scale(1.22) translate(-256 -260)">
+    <path fill="url(#a)" d="M88 152a16 16 0 0 1 14.500-22.800H164a18 18 0 0 1 16 9.800L300 372.500 272.800 400a24 24 0 0 1-38.400-6z"/>
+    <path fill="url(#b)" d="M424 152a16 16 0 0 0-14.500-22.800H348a18 18 0 0 0-16 9.800l-37.500 73 72.500 48.500z"/>
+    <path fill="url(#b)" d="M354 286.500l-72.500-48.500-7.500 14.600 46 89.400z"/>
+    <path fill="#fff" d="M256 92c5 34 18 47 52 52-34 5-47 18-52 52-5-34-18-47-52-52 34-5 47-18 52-52z"/>
+  </g>
+</svg>
