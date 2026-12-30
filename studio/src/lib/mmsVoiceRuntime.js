@@ -1,3 +1,4 @@
+import { setBundledRuntime } from "../videomagic/transformersRuntime.js"; // VideoMagic
 import {
   fetchFirstAvailableModel,
 } from "./modelSources.js";
@@ -38,6 +39,7 @@ export async function predictMmsVoice(input, onProgress) {
       });
       const { env, pipeline } = await import("@huggingface/transformers");
       env.useBrowserCache = false;
+      await setBundledRuntime(env);
       const isRootOnnxModel = modelId === "mms-tha";
       return loadVoiceModelFromMirrors(env, modelId, (mirroredModelId) => pipeline("text-to-speech", mirroredModelId, {
         dtype: isRootOnnxModel ? "fp32" : "q8",

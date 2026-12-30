@@ -14,8 +14,10 @@ export function watchAvatarDevice(ort) {
   Promise.resolve()
     .then(() => ort.env.webgpu.device)
     .then((device) =>
-      device?.lost?.then(() => {
-        self.postMessage({ type: "error", message: "WebGPU device lost" });
+      device?.lost?.then((info) => {
+        // VideoMagic: keep the browser's reason, the only clue to the cause.
+        const reason = [info?.reason, info?.message].filter((text) => text && text !== "unknown").join(": ");
+        self.postMessage({ type: "error", message: `WebGPU device lost${reason ? ` (${reason.slice(0, 200)})` : ""}` });
       }),
     )
     .catch(() => {});

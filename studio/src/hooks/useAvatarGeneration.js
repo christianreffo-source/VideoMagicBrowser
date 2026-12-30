@@ -8,6 +8,7 @@ import {
   stopAvatarWorker,
 } from "../lib/avatarGeneration.js";
 import { formatAvatarProgress } from "../lib/editorRuntime.js";
+import { avatarFailureText } from "../videomagic/avatarFailure.js"; // VideoMagic
 import { probeLivePortraitWebEnvironment } from "../lib/livePortraitWeb.js";
 import { applyAvatar } from "../lib/avatarTimeline.js";
 
@@ -145,7 +146,7 @@ export function useAvatarGeneration(d) {
         if (!active.current) return;
         let phase = signal.aborted
           ? ""
-          : d.t("avatarGenerationFailed") + " · " + (error?.message || String(error));
+          : d.t("avatarGenerationFailed") + " · " + avatarFailureText(d.t, error, lastPhase); // VideoMagic
         if (canResume) phase = [phase, d.t("avatarResumeAvailable")].filter(Boolean).join(" · ");
         d.setAvatarJob({ running: false, progress: 0, phase, quality });
         if (phase) d.notify(phase);

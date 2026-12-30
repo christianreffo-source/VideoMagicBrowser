@@ -1,3 +1,4 @@
+import { setBundledRuntime } from "../videomagic/transformersRuntime.js"; // VideoMagic
 import { AUTOMATIC_CAPTION_MODEL_ID, AUTOMATIC_CAPTION_MODEL_LABEL, AUTOMATIC_CAPTION_MODEL_REVISION } from "../config/models.js";
 
 const ASR_SAMPLE_RATE = 16000;
@@ -136,17 +137,13 @@ async function createTranscriber(requestId, device, localModelRoot) {
   // A second Transformers Cache Storage copy can exhaust the site quota after
   // other local AI workflows have already downloaded their models.
   env.useBrowserCache = false;
+  await setBundledRuntime(env);
   env.allowRemoteModels = !localModelRoot;
   env.allowLocalModels = Boolean(localModelRoot);
   if (localModelRoot) {
     const root = new URL(localModelRoot, self.location.origin);
     if (root.origin !== self.location.origin || root.pathname !== "/local-components/whisper/") throw new Error("Invalid local model source.");
     env.localModelPath = root.href;
-    const [{ default: mjs }, { default: wasm }] = await Promise.all([
-      import("../../node_modules/@huggingface/transformers/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.mjs?url"),
-      import("../../node_modules/@huggingface/transformers/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm?url"),
-    ]);
-    env.backends.onnx.wasm.wasmPaths = { mjs, wasm };
   }
   const transcriber = await pipeline("automatic-speech-recognition", AUTOMATIC_CAPTION_MODEL_ID, {
     dtype: "q8",

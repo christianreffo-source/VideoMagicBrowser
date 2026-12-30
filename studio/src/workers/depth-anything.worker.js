@@ -1,3 +1,4 @@
+import { setBundledRuntime } from "../videomagic/transformersRuntime.js"; // VideoMagic
 import { RawImage, env, interpolate_4d, pipeline } from "@huggingface/transformers";
 import {
   DEPTH_MODEL_HUGGING_FACE_REVISION,
@@ -42,7 +43,7 @@ function progressValue(event) {
 }
 
 async function getEstimator() {
-  estimatorPromise ??= loadFromMirroredRepository(env, {
+  estimatorPromise ??= setBundledRuntime(env).then(() => loadFromMirroredRepository(env, {
     repository: DEPTH_MODEL_REPOSITORY,
     modelPath: DEPTH_MODEL_PATH,
     huggingFaceRevision: DEPTH_MODEL_HUGGING_FACE_REVISION,
@@ -54,7 +55,7 @@ async function getEstimator() {
       const progress = progressValue(event);
       self.postMessage({ type: "setup-progress", progress, status: event?.status || "" });
     },
-  })).catch((error) => {
+  }))).catch((error) => {
     estimatorPromise = null;
     throw error;
   });

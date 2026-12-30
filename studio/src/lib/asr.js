@@ -1,3 +1,4 @@
+import { setBundledRuntime } from "../videomagic/transformersRuntime.js"; // VideoMagic
 import { AUTOMATIC_CAPTION_MODEL_ID, AUTOMATIC_CAPTION_MODEL_LABEL, AUTOMATIC_CAPTION_MODEL_REVISION } from "../config/models.js";
 import { makeId } from "./timeline.js";
 import { captionSegmentsFromWords } from "./captionSegmentation.js";
@@ -249,6 +250,7 @@ async function getTranscriber(onProgress) {
       promise: (async () => {
         const { env, pipeline } = await import("@huggingface/transformers");
         env.useBrowserCache = false;
+        await setBundledRuntime(env);
         const reportModelLoadProgress = createModelLoadProgressCallback(onProgress);
         return pipeline("automatic-speech-recognition", modelId, {
           dtype: "q8",
