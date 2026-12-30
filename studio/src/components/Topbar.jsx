@@ -58,6 +58,7 @@ import { hostText } from "../i18nHost.js";
 import { APP_LANGUAGES, saveLanguagePreference } from "../i18n.js";
 import { getPrimaryShortcutModifier, releasePointerActivatedFocus } from "../lib/editorShortcuts.js";
 import { formatStorageBytes, inspectModelCache } from "../lib/modelCacheInspection.js";
+import { FullscreenButton } from "../videomagic/FullscreenButton.jsx"; // VideoMagic
 import { ModelManager } from "../videomagic/ModelManager.jsx"; // VideoMagic
 import { ExportSettingsPanel } from "./ExportSettingsPanel.jsx";
 import { IconButton, Popover } from "./ui.jsx";
@@ -461,6 +462,7 @@ export function Topbar({
             <XLogo size={19} weight="fill" aria-hidden="true" />
           </a>
         </nav>
+        <FullscreenButton t={t} notify={notify} />{/* VideoMagic */}
         <button className="preview-button" type="button" aria-label={t("preview")} title={`${t("shortcutPlayPause")} · Space`} onClick={(event) => { handlePlayToggle(); releasePointerActivatedFocus(event); }}>
           <GlassRipples />
           {isPlaying ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}

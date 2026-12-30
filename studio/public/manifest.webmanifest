@@ -7,7 +7,7 @@
   "scope": "./",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone", "browser"],
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#090d13",
   "theme_color": "#150b2e",
   "categories": ["productivity", "photo", "video"],
