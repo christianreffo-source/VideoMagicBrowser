@@ -1,4 +1,6 @@
 // VideoMagic
+import { defaultVoice } from "./videomagic/voices.js"; // VideoMagic
+import { VOICES } from "./config/editor.js"; // VideoMagic
 import { autoGradeSegments } from "./videomagic/autoColor.js";
 import { frameSegmentsForCanvas } from "./videomagic/instagram.js";
 import { normalizeColorGrade } from "./lib/colorGrade.js";
@@ -314,6 +316,13 @@ export function App({ hostSession = null }) {
     voiceRecorderStreamRef, voiceRecorderTimerRef,
   } = useEditorRefs();
   const activeLanguage = uiLanguage || "zh";
+  // VideoMagic: the preselected voice follows the interface until one is chosen.
+  const suggestedVoiceRef = useRef(selectedVoiceId);
+  useEffect(() => {
+    const suggested = defaultVoice(VOICES, activeLanguage).id;
+    setSelectedVoiceId((current) => (current === suggestedVoiceRef.current ? suggested : current));
+    suggestedVoiceRef.current = suggested;
+  }, [activeLanguage, setSelectedVoiceId]);
   const aiMusic = useAiMusicGeneration({
     activeLanguage,
     imageUrlRefs,
@@ -1643,8 +1652,8 @@ export function App({ hostSession = null }) {
   useLocalAutosave({ enabled: !hostSession, captureCompleteProject, prepareCompleteProject,
     visualSegments, visualOverlaySegments,
     isEditorBusy: () => isEditorBusy() || webMcp.isAiRunning() || (webMcp.execution.busy || webMcp.execution.hasPending) || generationPlugins.job.running,
-    onRestored: () => notify(activeLanguage === "id" ? "Proyek terakhir dipulihkan" : "Last project restored"),
-    onError: (error) => { console.warn("Autosave:", error); notify(activeLanguage === "id" ? "Autosave gagal: " + (error?.message || error) : "Autosave failed: " + (error?.message || error)); } });
+    onRestored: () => notify(activeLanguage === "id" ? "Proyek terakhir dipulihkan" : activeLanguage === "it" ? "Ultimo progetto ripristinato" : "Last project restored"),
+    onError: (error) => { console.warn("Autosave:", error); notify(activeLanguage === "id" ? "Autosave gagal: " + (error?.message || error) : (activeLanguage === "it" ? "Salvataggio automatico non riuscito: " : "Autosave failed: ") + (error?.message || error)); } });
 
   const {
     activeTimelineClipDrag, audioClipPercent, displayedCaptionSegments,
@@ -2438,7 +2447,7 @@ export function App({ hostSession = null }) {
           visualOverlays={previewVisualOverlaysWithDepth}
           timelineSelectedOverlayId={selectedTrack === "overlay" && previewVisualFocus === `timeline:${selectedVisualOverlayId}`
             ? selectedVisualOverlayId : ""}
-          selectedVisualOverlayId={previewVisualFocus === `overlay:${selectedVisualOverlayId}` ? selectedVisualOverlayId : ""}
+          selectedVisualOverlayId={previewVisualFocus === `overlay:${selectedVisualOverlayId}` || (selectedTrack === "overlay" && visualCanvasEditMode === "mask") /* VideoMagic: shape masks from the panel */ ? selectedVisualOverlayId : ""}
           onSelectVisualOverlay={(id) => {
             setSelectedVisualOverlayId(id);
             setSelectedVisualSegmentId("");

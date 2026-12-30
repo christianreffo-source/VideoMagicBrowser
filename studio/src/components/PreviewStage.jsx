@@ -49,6 +49,8 @@ import { normalizeClickRippleEffect, resolveClickRippleState } from "../lib/clic
 import { SubjectMaterialFilterDefs } from "./SubjectMaterialFilter.jsx";
 import { loadPreviewDepthFrame, drawCinematicDepthFrame, normalizeCinematicDepth } from "../lib/depthOfField.js";
 import { drawPhotoParallaxFrame, normalizePhotoParallax } from "../lib/photoParallax.js";
+import { MaskPointEditor } from "../videomagic/MaskControls.jsx"; // VideoMagic
+import { useMaskRevision } from "../videomagic/masks.js"; // VideoMagic
 import { composeColorGradeFilter, resolveColorGrade } from "../lib/colorGrade.js";
 
 function getSharpMaskClipPath(mask, frame) {
@@ -408,6 +410,7 @@ export function PreviewStage({
   const visualTransform = resolveVisualTransform(visualEffects?.keyframes, visualLocalTime, visualEffects?.baseTransform);
   const visualAnimation = resolveVisualClipAnimation(visualEffects?.animation, visualLocalTime, visualEffects?.duration);
   const visualMask = visualEffects?.mask ?? {};
+  useMaskRevision(); // VideoMagic: redraw when a mask font or image is ready.
   const resolvedColorGrade = useMemo(
     () => resolveColorGrade(visualEffects?.keyframes, visualLocalTime, visualEffects?.colorGrade),
     [visualEffects?.colorGrade, visualEffects?.keyframes, visualLocalTime],
@@ -1205,7 +1208,7 @@ export function PreviewStage({
                       height: `${overlayMask.type === "circle" ? (Number.isFinite(overlayMask.size) ? overlayMask.size : 72) : (Number.isFinite(overlayMask.height) ? overlayMask.height : 80)}%`,
                     }}
                     onPointerDown={(event) => startOverlayMaskEdit(event, "move", overlay)}
-                  ><span>{t("visualMask")}</span><button type="button" aria-label={t("visualMaskResize")} onPointerDown={(event) => startOverlayMaskEdit(event, "resize", overlay)} /></div> : null}
+                  >{overlayMask.type === "path" ? <MaskPointEditor t={t} mask={overlayMask} rotation={Number(overlay.baseTransform?.rotation) || 0} onChange={onUpdateVisualOverlayMask} /> : null}<span>{t("visualMask")}</span><button type="button" aria-label={t("visualMaskResize")} onPointerDown={(event) => startOverlayMaskEdit(event, "resize", overlay)} /></div> : null}
                   {selected && !isPlaying && !visualOverlayMaskEditable ? <>
                     <button className="visual-transform-rotate" type="button" aria-label={t("visualRotation", "旋转")} onPointerDown={(event) => startOverlayTransform(event, "rotate", overlay)} />
                     {['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map((handle) => <button key={handle} className={`visual-transform-handle is-${handle}`} type="button" aria-label={t("visualScale", "缩放")} onPointerDown={(event) => startOverlayTransform(event, `scale-${handle}`, overlay)} />)}
@@ -1255,6 +1258,7 @@ export function PreviewStage({
             ) : null}
             {visualMaskEditable && visualMask.type && visualMask.type !== "none" ? (
               <div className={`visual-mask-editor is-${visualMask.type}`} style={{ left: `${maskCenterX - maskWidth / 2}%`, top: `${maskCenterY - maskHeight / 2}%`, width: `${maskWidth}%`, height: `${maskHeight}%`, borderRadius: visualMask.type === "rounded" ? `${roundedRadius}px` : undefined }} onPointerDown={(event) => startMaskEdit(event, "move")}>
+                {visualMask.type === "path" ? <MaskPointEditor t={t} mask={visualMask} onChange={onUpdateVisualMask} /> : null}
                 <span>{t("visualMask")}</span><button type="button" aria-label={t("visualMaskResize")} onPointerDown={(event) => startMaskEdit(event, "resize")} />
               </div>
             ) : null}

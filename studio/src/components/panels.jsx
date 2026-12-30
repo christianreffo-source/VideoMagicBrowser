@@ -1,3 +1,5 @@
+import { getStoredLanguage } from "../i18n.js"; // VideoMagic
+import { displayVoice, sortVoices, voiceLanguageName } from "../videomagic/voices.js"; // VideoMagic
 import { editorAnalytics } from "../lib/editorAnalytics.js";
 import { ScrollableStudioTabs, StudioTabs } from "./StudioTabs.jsx";
 import { getStickerLabel } from "../i18nStickerPicker.js";
@@ -80,6 +82,7 @@ import {
 } from "../lib/visualSpeedCurve.js";
 import { DEFAULT_VISUAL_ANIMATION_DURATION, normalizeVisualClipAnimation, VISUAL_CLIP_ANIMATION_OPTIONS } from "../lib/visualClipAnimations.js";
 import { getVisualPropertyTabIds } from "../lib/visualPropertyTabs.js";
+import { MaskOptions, MaskTypeButtons } from "../videomagic/MaskControls.jsx"; // VideoMagic
 import { AutoColorControls } from "../videomagic/AutoColorControls.jsx"; // VideoMagic
 import { COLOR_GRADE_KEYFRAME_KEYS, DEFAULT_COLOR_GRADE, getColorGradeProperty, normalizeColorGrade, resolveColorGrade } from "../lib/colorGrade.js";
 import { Popover } from "./ui.jsx";
@@ -1262,7 +1265,7 @@ export function ToolPanel(props) {
               fontWeight: selectedCaptionFont.weight,
             }}
           >
-            {selectedCaptionFont.sample}
+            {["zh", "ja"].includes(getStoredLanguage()) ? selectedCaptionFont.sample : selectedCaptionFont.sample.replace(/^字幕\s*/, "")}
           </div>
           {captionFontStatus ? (
             <small id="caption-font-load-status" className={`caption-font-status is-${captionFontStatus}`} aria-live="polite">
@@ -1849,6 +1852,13 @@ export function VisualEffectsPanel({
   const mask = segment?.mask ?? { type: "none", feather: 0, inverted: false };
   const hasMask = mask.type && mask.type !== "none";
   const isCircleMask = mask.type === "circle";
+  // VideoMagic: overlay masks live in the clip's box, main masks in the canvas.
+  const changeMask = (next) => onChange?.({ mask: next });
+  const getMaskFrameAspect = () => {
+    const frame = document.querySelector(".preview-frame");
+    const size = mode === "overlay" ? segment : { width: frame?.clientWidth, height: frame?.clientHeight };
+    return Number(size?.width) / Number(size?.height) || 16 / 9;
+  };
   const isVideo = segment?.type === "video";
   const isVector = segment?.kind === "vector" || Boolean(segment?.vectorBody);
   const isOverlay = mode === "overlay";
@@ -1957,7 +1967,8 @@ export function VisualEffectsPanel({
         {activeTab === "mask" ?
         <section className="visual-editor-card">
           {!singleSection ? <div className="visual-editor-heading"><strong>{t("visualMask")}</strong><em>{t("visualClipScoped")}</em></div> : null}
-          <div className="mask-choice-grid">{[['none',t('visualMaskNone')],['rectangle',t('visualMaskRectangle')],['rounded',t('visualMaskRounded')],['circle',t('visualMaskCircle')]].map(([id,label]) => <button type="button" key={id} className={mask.type === id ? 'is-active' : ''} onClick={() => onChange?.({ mask: { ...mask, type: id, ...(id === 'circle' && !Number.isFinite(mask.size) ? { size: 72 } : {}), ...(id === 'rounded' && !Number.isFinite(mask.cornerRadius) ? { cornerRadius: 12 } : {}) } })}>{label}</button>)}</div>
+          <div className="mask-choice-grid">{[['none',t('visualMaskNone')],['rectangle',t('visualMaskRectangle')],['rounded',t('visualMaskRounded')],['circle',t('visualMaskCircle')]].map(([id,label]) => <button type="button" key={id} className={mask.type === id ? 'is-active' : ''} onClick={() => onChange?.({ mask: { ...mask, type: id, ...(id === 'circle' && !Number.isFinite(mask.size) ? { size: 72 } : {}), ...(id === 'rounded' && !Number.isFinite(mask.cornerRadius) ? { cornerRadius: 12 } : {}) } })}>{label}</button>)}<MaskTypeButtons t={t} mask={mask} onChange={changeMask} getFrameAspect={getMaskFrameAspect} /></div>
+          <MaskOptions t={t} mask={mask} onChange={changeMask} getFrameAspect={getMaskFrameAspect} />
           {hasMask ? <>
             <div className="slider-field compact-slider"><div><label>{t("visualFeather")}</label><span>{mask.feather || 0}%</span></div><EditorRange min="0" max="40" value={mask.feather || 0} onChange={(event) => onChange?.({ mask: { ...mask, feather: Number(event.target.value) } })} /></div>
             {[['centerX',t('visualHorizontal'),0,100,50],['centerY',t('visualVertical'),0,100,50]].map(([key,label,min,max,fallback]) => <div className="slider-field compact-slider" key={key}><div><label>{label}</label><span>{Number.isFinite(mask[key]) ? Math.round(mask[key]) : fallback}%</span></div><EditorRange min={min} max={max} value={Number.isFinite(mask[key]) ? mask[key] : fallback} onChange={(event) => onChange?.({ mask: { ...mask, [key]: Number(event.target.value) } })} /></div>)}
@@ -2280,7 +2291,10 @@ export function VoiceSynthesisPanel({
   clearSelectedVoiceProfile,
   t,
 }) {
-  const voiceLanguages = useMemo(() => [...new Set(VOICES.map((voice) => voice.language))], []);
+  // VideoMagic: voice texts follow the interface language.
+  const uiLanguage = getStoredLanguage();
+  const shownVoice = displayVoice(selectedVoice, uiLanguage);
+  const voiceLanguages = useMemo(() => [...new Set(sortVoices(VOICES, uiLanguage).map((voice) => voice.language))], [uiLanguage]);
   const voiceSampleRef = useRef(null);
   const previousVoiceSampleIdRef = useRef(selectedVoiceId);
   const cloneSampleUrl = useMemo(
@@ -2333,7 +2347,7 @@ export function VoiceSynthesisPanel({
         <label className="field-label">{t("chooseVoice")}</label>
         <div className="menu-anchor">
           <button className="voice-filter" type="button" onClick={() => setShowVoiceFilter((open) => !open)}>
-            {voiceFilter === "all" ? t("allVoices") : voiceFilter} <CaretDown size={14} />
+            {voiceFilter === "all" ? t("allVoices") : voiceLanguageName(voiceFilter, uiLanguage)} <CaretDown size={14} />
           </button>
           {showVoiceFilter ? (
             <Popover closeLabel={t("close")} onClose={() => setShowVoiceFilter(false)}>
@@ -2352,7 +2366,7 @@ export function VoiceSynthesisPanel({
                       setShowVoiceFilter(false);
                     }}
                   >
-                    {filter === "all" ? t("allVoices") : filter}
+                    {filter === "all" ? t("allVoices") : voiceLanguageName(filter, uiLanguage)}
                   </button>
                 ))}
               </div>
@@ -2387,9 +2401,9 @@ export function VoiceSynthesisPanel({
               <img src={voice.avatarUrl} alt="" loading="lazy" />
             </span>
             <span>
-              <strong>{voice.name}</strong>
+              <strong>{displayVoice(voice, uiLanguage).name}</strong>
               <em>
-                {voice.language} · {voice.gender}
+                {displayVoice(voice, uiLanguage).language} · {displayVoice(voice, uiLanguage).kind}
               </em>
             </span>
           </button>
@@ -2397,7 +2411,7 @@ export function VoiceSynthesisPanel({
       </div>
 
       <div className="model-row">
-        <span title={selectedVoice.detail}>{selectedVoiceProfile ? `${t("cloneBaseVoice", "基础语言声音")} · ${selectedVoice.name}` : selectedVoice.detail}</span>
+        <span title={shownVoice.detail}>{selectedVoiceProfile ? `${t("cloneBaseVoice", "基础语言声音")} · ${shownVoice.name}` : shownVoice.detail}</span>
         <button
           type="button"
           onClick={() => selectedVoiceProfile
@@ -2414,7 +2428,7 @@ export function VoiceSynthesisPanel({
         <header>
           <Waveform size={17} weight="bold" />
           <strong>{t("voiceSampleTitle")}</strong>
-          <span title={selectedVoiceProfile?.name || selectedVoice.name}>{selectedVoiceProfile?.name || selectedVoice.name}</span>
+          <span title={selectedVoiceProfile?.name || shownVoice.name}>{selectedVoiceProfile?.name || shownVoice.name}</span>
         </header>
         <AudioPreviewPlayer t={t} playerRef={voiceSampleRef}
           voiceId={selectedVoiceProfile?.id || selectedVoice.id}
@@ -2636,7 +2650,7 @@ export function FavoriteVoicesPanel({ favoriteVoiceIds, setFavoriteVoiceIds, sel
   const clones = voiceProfiles.filter((profile) => profile.favorite);
   return <div className="history-panel">
     <div className="panel-subtitle">{t("builtInVoices", "内置声音")}</div>
-    {builtIns.map((voice) => <div className={`history-item ${selectedVoiceId === voice.id && !selectedVoiceProfileId ? "is-selected" : ""}`} key={voice.id}><div><strong>{voice.name}</strong><span>{voice.language} · {voice.detail}</span></div><button type="button" onClick={() => { setSelectedVoiceId(voice.id); setSelectedVoiceProfileId(""); notify(t("voiceSelected", "已切换声音")); }}>{t("use")}</button><button type="button" onClick={() => setFavoriteVoiceIds((ids) => ids.filter((id) => id !== voice.id))}>{t("remove")}</button></div>)}
+    {builtIns.map((voice) => <div className={`history-item ${selectedVoiceId === voice.id && !selectedVoiceProfileId ? "is-selected" : ""}`} key={voice.id}><div><strong>{displayVoice(voice, getStoredLanguage()).name}</strong><span>{displayVoice(voice, getStoredLanguage()).detail}</span></div><button type="button" onClick={() => { setSelectedVoiceId(voice.id); setSelectedVoiceProfileId(""); notify(t("voiceSelected", "已切换声音")); }}>{t("use")}</button><button type="button" onClick={() => setFavoriteVoiceIds((ids) => ids.filter((id) => id !== voice.id))}>{t("remove")}</button></div>)}
     <div className="panel-subtitle">{t("cloneVoices", "克隆声音")}</div>
     {clones.map((profile) => <div className={`history-item ${selectedVoiceProfileId === profile.id ? "is-selected" : ""}`} key={profile.id}><div><strong>{profile.name}</strong><span>{t("browserLocalVoice", "保存在当前浏览器")}</span></div><button type="button" onClick={() => setSelectedVoiceProfileId(profile.id)}>{t("use")}</button><button type="button" onClick={() => toggleVoiceProfileFavorite(profile.id)}>{t("remove")}</button></div>)}
     {!builtIns.length && !clones.length ? <div className="empty-state">{t("noFavoriteVoices")}</div> : null}

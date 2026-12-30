@@ -1,3 +1,5 @@
+import { getStoredLanguage } from "../i18n.js"; // VideoMagic
+import { localizeUiMessage } from "../i18nMessageRuntime.js"; // VideoMagic
 import { editorAnalytics } from "../lib/editorAnalytics.js";
 import { StudioTabs } from "./StudioTabs.jsx";
 import { EditorRange } from "./EditorRange.jsx";
@@ -1869,7 +1871,7 @@ export function VoicePanel({
           <span className={`status-pill ${isSmartAutoContext && autoEdit?.support?.availability === "unavailable"
             ? "is-unavailable" : isPluginsContext && selectedPluginConnection?.state !== "connected"
               ? "is-inactive" : isCaptionContext ? "done" : status}`}>
-            {panelStatusText}
+            {localizeUiMessage(panelStatusText, getStoredLanguage())}
           </span>
         )}
       </div>

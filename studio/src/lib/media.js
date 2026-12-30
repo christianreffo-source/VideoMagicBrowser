@@ -28,6 +28,7 @@ import { resolveCaptionStyleForSegment } from "./captionFonts.js";
 import { resolveCaptionSizeForSegment } from "./captionStyles.js";
 import { resolveVisionAnalysisAtTime } from "./vision.js";
 import { getVisualFitRect } from "./visualGeometry.js";
+import { isAdvancedMask, paintAdvancedMask, prepareMasks } from "../videomagic/masks.js"; // VideoMagic
 import { resolveSmartFrameCropAtTime, smartFrameCropToPixels } from "./smartFrame.js";
 import {
   getTaperedMaskPoints,
@@ -854,6 +855,13 @@ function traceVisualMask(context, mask, geometry, x = 0, y = 0) {
   }
 }
 
+// VideoMagic: free-form, text and image masks are painted, not traced.
+function fillVisualMask(context, mask, geometry, x = 0, y = 0) {
+  if (isAdvancedMask(mask)) return paintAdvancedMask(context, mask, geometry, x, y);
+  traceVisualMask(context, mask, geometry, x, y);
+  context.fill();
+}
+
 function drawVisualEffectsMask(context, mask, canvas) {
   const geometry = getVisualMaskGeometry(mask, canvas);
   const feather = getVisualMaskFeatherPixels(mask, canvas);
@@ -866,8 +874,7 @@ function drawVisualEffectsMask(context, mask, canvas) {
   }
   context.fillStyle = "#fff";
   context.filter = feather ? `blur(${feather}px)` : "none";
-  traceVisualMask(context, mask, geometry);
-  context.fill();
+  fillVisualMask(context, mask, geometry);
   context.restore();
 }
 
@@ -1278,7 +1285,7 @@ export function drawPreviewFrame(context, visual, canvas, options) {
   const circleSize = (Number.isFinite(mask.size) ? mask.size : 72) / 100 * Math.min(width, height);
   const maskWidth = mask.type === "circle" ? circleSize : (Number.isFinite(mask.width) ? mask.width : 80) / 100 * width;
   const maskHeight = mask.type === "circle" ? circleSize : (Number.isFinite(mask.height) ? mask.height : 80) / 100 * height;
-  const usesAlphaMask = mask.type && mask.type !== "none" && (mask.inverted || Number(mask.feather) > 0);
+  const usesAlphaMask = mask.type && mask.type !== "none" && (isAdvancedMask(mask) || mask.inverted || Number(mask.feather) > 0);
   const cinematicDepth = normalizeCinematicDepth(visualEffects?.cinematicDepth);
   const photoParallax = normalizePhotoParallax(visualEffects?.photoParallax);
   const primaryFilter = composeColorGradeFilter(filter, resolveColorGrade(visualEffects?.keyframes, visualTime, visualEffects?.colorGrade));
@@ -1444,7 +1451,7 @@ export function drawPreviewFrame(context, visual, canvas, options) {
       context.restore();
       return;
     }
-    const hardMask = hasMask && !mask.inverted && !(Number(mask.feather) > 0) && !overlayClickRipple.enabled;
+    const hardMask = hasMask && !isAdvancedMask(mask) && !mask.inverted && !(Number(mask.feather) > 0) && !overlayClickRipple.enabled;
     const paintOverlay = (targetContext) => {
       targetContext.save();
       targetContext.globalAlpha = animatedOverlayTransform.opacity * (isVector ? vectorAppearance.opacity : 1);
@@ -1508,8 +1515,7 @@ export function drawPreviewFrame(context, visual, canvas, options) {
       const feather = getVisualMaskFeatherPixels(mask, box);
       maskContext.fillStyle = "#fff";
       maskContext.filter = feather ? `blur(${feather}px)` : "none";
-      traceOverlayMaskShape(maskContext, mask, canvas, overlayVisual);
-      maskContext.fill();
+      fillVisualMask(maskContext, mask, getVisualMaskGeometry(mask, box), box.x, box.y);
       maskContext.restore();
       layerContext.save();
       layerContext.globalCompositeOperation = "destination-in";
@@ -1707,6 +1713,8 @@ export async function exportBrowserVideo({
   }
   throwIfExportAborted(signal);
 
+  await prepareMasks([...visualSegments, ...visualOverlaySegments]); // VideoMagic
+  throwIfExportAborted(signal);
   onProgress?.({ progress: 4, phaseKey: "exportPrepareVisuals" });
   const exportVisualSegments = visualSegments.some((segment) => segment.src)
     ? visualSegments.filter((segment) => segment.src)

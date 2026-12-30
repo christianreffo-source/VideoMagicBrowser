@@ -41,6 +41,7 @@ import { getVectorRenderSource } from "./vectorDesign.js";
 import { hasSubjectEffect } from "./subjectEffects.js";
 import { getGeneratedMediaTags } from "./generatedMediaMetadata.js";
 import { prepareDepthFrame, getDepthFrame, resolveDepthAnalysisAtTime } from "./depthOfField.js";
+import { prepareMasks } from "../videomagic/masks.js"; // VideoMagic
 import { mixOfflineAudio } from "./audioExport.js";
 
 export { mixOfflineAudio } from "./audioExport.js";
@@ -235,6 +236,8 @@ async function prepareComposition(options) {
   const segments = options.visualSegments.some((segment) => segment.src)
     ? options.visualSegments.filter((segment) => segment.src)
     : [{ id: "offline-visual", src: options.imageSrc, type: options.visualType, duration: options.duration }];
+  await prepareMasks([...segments, ...(options.visualOverlaySegments || [])]); // VideoMagic
+  throwIfExportAborted(options.signal);
   const timeline = getVisualSegmentTimeline(segments);
   const items = segments.map((segment) => ({ segment }));
   const stickerSources = [...new Set([

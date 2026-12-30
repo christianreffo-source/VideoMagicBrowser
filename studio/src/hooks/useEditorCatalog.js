@@ -1,3 +1,4 @@
+import { sortVoices } from "../videomagic/voices.js"; // VideoMagic
 import { useEffect, useMemo, useState } from "react";
 import { VOICES } from "../config/editor.js";
 import { getRemoteAssetBlob } from "../lib/remoteAssetCache.js";
@@ -131,7 +132,7 @@ export function useEditorCatalog(voiceFilter, language) {
   const [assetDownloadStates, setAssetDownloadStates] = useState({});
   const pexelsKey = String(import.meta.env.VITE_PEXELS_API_KEY || "").trim();
 
-  const filteredVoices = useMemo(() => VOICES.filter((voice) => voiceFilter === "all" || voice.language === voiceFilter), [voiceFilter]);
+  const filteredVoices = useMemo(() => sortVoices(VOICES.filter((voice) => voiceFilter === "all" || voice.language === voiceFilter), language), [voiceFilter, language]);
   const isSoundLibrary = libraryType === "sound";
   const soundAssets = useMemo(() => isSoundLibrary ? getSoundEffectAssets(language) : [], [isSoundLibrary, language]);
   const visibleSoundAssets = useMemo(() => {

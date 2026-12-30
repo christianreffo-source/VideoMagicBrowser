@@ -1,6 +1,11 @@
 // VideoMagic interface text. Languages without an entry fall back to English.
 export const VIDEOMAGIC_COPY = {
   en: {
+    vmMaskFree: "Free-form", vmMaskText: "Text", vmMaskImage: "Silhouette", vmMaskTextSample: "VIDEO", vmMaskShapes: "Start from a shape", vmMaskMakeCorners: "Straight edges", vmMaskMakeSmooth: "Smooth edges",
+    vmMaskFreeHint: "Drag the points on the video. Drag a small dot to add one, double-click to remove, Alt+click for corner or curve.",
+    vmMaskTextLabel: "Text", vmMaskFont: "Font", vmMaskFontDefault: "Bold (default)", vmMaskTextHint: "The video shows inside the letters. Press Enter for more lines.",
+    vmMaskChooseImage: "Choose an image", vmMaskReplaceImage: "Change image", vmMaskImageFailed: "No clear silhouette in this image. Try one with a plain or transparent background.", vmMaskImageHint: "PNG with transparency, SVG, or a dark shape on a plain background. A logo works too.",
+    vmMaskPoint: "Mask point", vmMaskAddPoint: "Add mask point", vmShape_blob: "Blob", vmShape_heart: "Heart", vmShape_star: "Star", vmShape_person: "Person", vmShape_bubble: "Speech bubble", vmShape_drop: "Drop", vmShape_hexagon: "Hexagon", vmShape_bolt: "Lightning",
     vmCredits: "Credits and licenses",
     vmAutoColor: "Auto correct", vmAutoColorAll: "All clips", vmAutoColorHint: "Analyzes the clip and sets exposure, highlights, shadows and white balance. Every slider stays editable.",
     vmAutoColorBusy: "Analyzing…", vmAutoColorFailed: "This clip could not be analyzed.", vmAutoColorDone: "Color corrected on {count} clips", vmAutoStrength: "Correction strength",
@@ -11,6 +16,11 @@ export const VIDEOMAGIC_COPY = {
     vmNormalize: "Even out loudness (−14 LUFS)", vmDuck: "Lower music under voices", vmMasterHint: "Applied to the exported file, not to the preview.",
   },
   it: {
+    vmMaskFree: "Libera", vmMaskText: "Testo", vmMaskImage: "Sagoma", vmMaskTextSample: "VIDEO", vmMaskShapes: "Parti da una forma", vmMaskMakeCorners: "Lati dritti", vmMaskMakeSmooth: "Lati curvi",
+    vmMaskFreeHint: "Trascina i punti sul video. Trascina un puntino piccolo per aggiungerne uno, doppio clic per toglierlo, Alt+clic per passare da curva ad angolo.",
+    vmMaskTextLabel: "Scritta", vmMaskFont: "Carattere", vmMaskFontDefault: "Grassetto (predefinito)", vmMaskTextHint: "Il video si vede dentro le lettere. Premi Invio per andare a capo.",
+    vmMaskChooseImage: "Scegli un’immagine", vmMaskReplaceImage: "Cambia immagine", vmMaskImageFailed: "In questa immagine non c’è una sagoma chiara. Provane una con sfondo uniforme o trasparente.", vmMaskImageHint: "PNG con trasparenza, SVG o una figura scura su sfondo uniforme. Va bene anche un logo.",
+    vmMaskPoint: "Punto della maschera", vmMaskAddPoint: "Aggiungi un punto alla maschera", vmShape_blob: "Macchia", vmShape_heart: "Cuore", vmShape_star: "Stella", vmShape_person: "Persona", vmShape_bubble: "Fumetto", vmShape_drop: "Goccia", vmShape_hexagon: "Esagono", vmShape_bolt: "Fulmine",
     vmCredits: "Crediti e licenze",
     vmAutoColor: "Correzione automatica", vmAutoColorAll: "Tutte le clip", vmAutoColorHint: "Analizza la clip e regola esposizione, luci, ombre e bilanciamento del bianco. Ogni cursore resta modificabile.",
     vmAutoColorBusy: "Analisi in corso…", vmAutoColorFailed: "Non è stato possibile analizzare questa clip.", vmAutoColorDone: "Colore corretto su {count} clip", vmAutoStrength: "Intensità della correzione",
