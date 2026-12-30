@@ -1,6 +1,7 @@
 // VideoMagic interface text. Languages without an entry fall back to English.
 export const VIDEOMAGIC_COPY = {
   en: {
+    vmCredits: "Credits and licenses",
     vmAutoColor: "Auto correct", vmAutoColorAll: "All clips", vmAutoColorHint: "Analyzes the clip and sets exposure, highlights, shadows and white balance. Every slider stays editable.",
     vmAutoColorBusy: "Analyzing…", vmAutoColorFailed: "This clip could not be analyzed.", vmAutoColorDone: "Color corrected on {count} clips", vmAutoStrength: "Correction strength",
     vmToneTitle: "Light", vmExposure: "Exposure", vmContrast: "Contrast", vmHighlights: "Highlights", vmShadows: "Shadows", vmWhites: "Whites", vmBlacks: "Blacks",
@@ -10,6 +11,7 @@ export const VIDEOMAGIC_COPY = {
     vmNormalize: "Even out loudness (−14 LUFS)", vmDuck: "Lower music under voices", vmMasterHint: "Applied to the exported file, not to the preview.",
   },
   it: {
+    vmCredits: "Crediti e licenze",
     vmAutoColor: "Correzione automatica", vmAutoColorAll: "Tutte le clip", vmAutoColorHint: "Analizza la clip e regola esposizione, luci, ombre e bilanciamento del bianco. Ogni cursore resta modificabile.",
     vmAutoColorBusy: "Analisi in corso…", vmAutoColorFailed: "Non è stato possibile analizzare questa clip.", vmAutoColorDone: "Colore corretto su {count} clip", vmAutoStrength: "Intensità della correzione",
     vmToneTitle: "Luce", vmExposure: "Esposizione", vmContrast: "Contrasto", vmHighlights: "Alte luci", vmShadows: "Ombre", vmWhites: "Bianchi", vmBlacks: "Neri",

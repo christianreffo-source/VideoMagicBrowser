@@ -246,6 +246,7 @@ export function Topbar({
       item("desktopShortcuts", () => { setShowSettings(true); setShortcutRequest(value => value + 1); }),
       { key: "desktopFeedback", icon: Bug, href: "https://github.com/MartinDelophy/ai-video-editor/issues", external: true }, null,
       { key: "desktopAbout", icon: Info, href: "/features/", external: true },
+      { key: "vmCredits", icon: Info, href: "/crediti/", external: true }, // VideoMagic
     ] },
   ];
   useEffect(() => {
@@ -349,6 +350,7 @@ export function Topbar({
                       <a href="/how-it-works/">{t("resourceGuide")}</a>
                       <a href="/faq/">{t("resourceFaq")}</a>
                       <a href="/privacy/">{t("resourcePrivacy")}</a>
+                      <a href="/crediti/">{t("vmCredits")}</a>
                     </nav>
                   </div>
                 </Popover>
