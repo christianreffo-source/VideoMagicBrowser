@@ -52,3 +52,8 @@ certificates
 *.njsproj
 *.sln
 *.sw?
+
+# self-hosted ffmpeg.wasm core (copied from node_modules at build time)
+/public/ffmpeg/
+/public/ort/
+/public/fonts/

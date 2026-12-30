@@ -1,0 +1,76 @@
+# Publishes the in-browser video editor (/editor) to GitHub Pages.
+#
+# GitHub Pages serves static files only, so this builds a static export of
+# the editor alone: the Storyblok pages need a server and are left out of
+# this build (they are unaffected everywhere else).
+#
+# Site: https://<owner>.github.io/<repo>/  (the root redirects to /editor/)
+name: Deploy editor to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Keep only the editor (Storyblok pages need a server)
+        run: |
+          rm -rf "src/app/[[...slugs]]" src/app/StoryblokProvider.tsx
+          cp scripts/github-pages/layout.tsx src/app/layout.tsx
+
+      - name: Build static export
+        env:
+          GITHUB_PAGES: 'true'
+          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+        run: npm run build
+
+      - name: Redirect the site root to the editor
+        run: |
+          cat > out/index.html <<'HTML'
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>AI Video Editor</title>
+          <meta http-equiv="refresh" content="0; url=editor/">
+          <a href="editor/">Apri l'editor video</a>
+          HTML
+          touch out/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+
+  deploy:
+    # Only main publishes; pull requests just check that the build works.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}editor/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
