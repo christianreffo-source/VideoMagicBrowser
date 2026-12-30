@@ -69,6 +69,7 @@ import { useVoiceProfiles } from "./hooks/useVoiceProfiles.js";
 import { useAutoCaptions } from "./hooks/useAutoCaptions.js";
 import { useAutoEdit } from "./hooks/useAutoEdit.js";
 import { useSilenceRemoval } from "./hooks/useSilenceRemoval.js";
+import { useDirector } from "./videomagic/useDirector.js"; // VideoMagic
 import { useWebMcpEditor } from "./hooks/useWebMcpEditor.js";
 import { sampleEditorMedia } from "./lib/webMcpMediaSample.js";
 import { browserProjectFingerprint, restoreBrowserProjectMedia } from "./lib/browserEditPlan.js";
@@ -1832,7 +1833,13 @@ export function App({ hostSession = null }) {
     getSnapshot: getProjectSnapshot, getRuntime: getBrowserRuntimeProject,
     applyReview: applyBrowserReview, rippleEditing, setRippleEditing, seekTo, t,
   });
-  const isEditorBusy = () => Boolean(projectImportProgress || exporting || timelineClipDragRef.current || pointerAssetDragRef.current ||
+  const director = useDirector({ // VideoMagic
+    language: activeLanguage, visualSegments, projectVersion: historySignature, ratio,
+    locked: Boolean(trackLocks.image || sourceAudioBlob && sourceAudioLinked !== false && trackLocks.source),
+    getSnapshot: getProjectSnapshot, getRuntime: getBrowserRuntimeProject, applyReview: applyBrowserReview,
+    rippleEditing, seekTo, t,
+  });
+  const isEditorBusy = () => Boolean(director.job.running || projectImportProgress || exporting || timelineClipDragRef.current || pointerAssetDragRef.current ||
     isDragging || draggedAssetId || ["generating", "captioning"].includes(status) || visualSegments.some((clip) => clip.preparing) ||
     visualOverlaySegments.some((clip) => clip.preparing) || visionJob.running || avatarJob.running || autoEdit.job.running || cinematicDepth.job.running || photoParallaxDepth.job.running);
   const webMcp = useWebMcpEditor({
@@ -2563,6 +2570,7 @@ export function App({ hostSession = null }) {
           aiMusic={aiMusic}
           autoEdit={autoEdit}
           silenceRemoval={silenceRemoval}
+          director={director}
           tracking={{
             segment: selectedEffectSegment,
             locked: Boolean(trackLocks[trackingOverlay ? "overlay" : "image"]),
