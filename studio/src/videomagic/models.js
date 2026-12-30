@@ -4,6 +4,8 @@
 import { fetchFirstAvailableModel, hubModelFileUrls, mirroredModelFileUrls } from "../lib/modelSources.js";
 import { audioProcessingModelUrls, AUDIO_PROCESSING_HF_REVISION, AUDIO_PROCESSING_MODELS } from "../config/audioProcessingModels.js";
 import { AUTOMATIC_CAPTION_MODEL_ID, AUTOMATIC_CAPTION_MODEL_REVISION, MODNET_MODEL_ID, MODNET_MODEL_REVISION, REMASTER_DRUNET_MODEL, REMASTER_DRUNET_MODEL_URL, YOLOS_TINY_MODEL_ID, YOLOS_TINY_MODEL_REVISION } from "../config/models.js";
+import { VOICE_MODEL_HUGGING_FACE_REVISION, VOICE_MODEL_MODELSCOPE_REVISION } from "../config/voiceModels.js";
+import { EXTRA_PIPER_VOICES, extraPiperUrl, SUPERTONIC_REPOSITORY, SUPERTONIC_REVISION, SUPERTONIC_STYLES } from "./italianVoices.js";
 import { SILERO_HF_REVISION, sileroModelUrls } from "../config/sileroVad.js";
 import { getRifeModelUrls, RIFE_HUGGING_FACE_REVISION } from "../lib/rifeModelSources.js";
 
@@ -46,6 +48,10 @@ function voiceFiles([id, size, configSize]) {
   }));
 }
 
+const extraVoiceFiles = () => Object.entries(EXTRA_PIPER_VOICES).flatMap(([id, voice]) => [["", voice.size], [".json", voice.configSize]].map(([suffix, size]) => ({
+  id: `piper/${id}.onnx${suffix}`, size, voiceFile: `${id}.onnx${suffix}`, urls: () => [extraPiperUrl(voice, suffix)],
+})));
+
 /** Models for this browser. `gpu` follows the choice each AI worker makes. */
 export function modelCatalog({ gpu, language }) {
   const webgpu = Boolean(gpu);
@@ -74,6 +80,17 @@ export function modelCatalog({ gpu, language }) {
     ] },
     { id: "clean", recommended: true, files: [...audioClean("rnnoise"), ...audioClean("deepfilter")] },
     ...(VOICES[language] ? [{ id: "voice", recommended: true, files: voiceFiles(VOICES[language]) }] : []),
+    ...(language === "it" ? [
+      { id: "voicesit", files: extraVoiceFiles() },
+      { id: "supertonic", files: [
+        ...mirrored(VOICE_REPO, VOICE_MODEL_HUGGING_FACE_REVISION, [
+          ["supertonic/onnx/tts.json", 8_253], ["supertonic/onnx/unicode_indexer.json", 277_676], ["supertonic/onnx/duration_predictor.onnx", 3_700_147],
+          ["supertonic/onnx/text_encoder.onnx", 36_416_150], ["supertonic/onnx/vector_estimator.onnx", 256_534_781], ["supertonic/onnx/vocoder.onnx", 101_424_195],
+          ["supertonic/voice_styles/F1.json", 292_046],
+        ], { modelScopeRevision: VOICE_MODEL_MODELSCOPE_REVISION }),
+        ...hub(SUPERTONIC_REPOSITORY, SUPERTONIC_REVISION, SUPERTONIC_STYLES.map(({ path, size }) => [path, size])),
+      ] },
+    ] : []),
     { id: "repair", recommended: true, needsGpu: true, files: mirrored(ONNX_REPO, "d551be137b16ecdf12637387f2fb4776565e763f",
       [["migan-webgpu/migan-generator-256.onnx", 24_743_604]], { cache: REPAIR_CACHE }) },
     { id: "depth", needsGpu: true, files: [

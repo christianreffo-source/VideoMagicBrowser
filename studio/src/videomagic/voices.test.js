@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import test from "node:test";
+import { EXTRA_PIPER_VOICES, ITALIAN_VOICES } from "./italianVoices.js";
 import { defaultVoice, displayVoice, sortVoices, voiceLanguageName } from "./voices.js";
 
 const voice = (id, name, language, gender, detail) => ({ id, name, language, gender, detail });
@@ -23,4 +25,12 @@ test("the interface language decides the default voice and the order", () => {
   assert.equal(defaultVoice(VOICES, "it").id, "it");
   assert.equal(defaultVoice(VOICES, "id").id, "af_heart");
   assert.deepEqual(sortVoices(VOICES, "it").map((item) => item.id), ["it", "zh_f_qinglan", "af_heart", "ko", "ja"]);
+});
+
+test("every Italian voice has a sample and a model to run", () => {
+  assert.equal(ITALIAN_VOICES.length, 12);
+  for (const item of ITALIAN_VOICES) {
+    assert.ok(existsSync(new URL(`../../public${item.sampleUrl}`, import.meta.url)), item.id);
+    assert.ok(item.engine === "supertonic" ? item.supertonicStyle : EXTRA_PIPER_VOICES[item.id], item.id);
+  }
 });

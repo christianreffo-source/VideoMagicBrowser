@@ -63,7 +63,7 @@ async function runBaseVoiceSynthesis({ voice, text, speed = 1, onProgress, onSta
   } else if (voice.engine === "supertonic") {
     onStatus?.("ttsStatusPreparingModel");
     const { predictSupertonicVoice } = await import("./supertonicVoiceRuntime.js");
-    blob = await predictSupertonicVoice({ text: prepared.text, speed }, (event) => {
+    blob = await predictSupertonicVoice({ text: prepared.text, speed, style: voice.supertonicStyle, language: voice.supertonicLanguage }, (event) => {
       if (event?.backend) onStatus?.("ttsStatusGeneratingWasm");
       if (Number.isFinite(event?.progress)) onProgress?.(event.progress);
     });
