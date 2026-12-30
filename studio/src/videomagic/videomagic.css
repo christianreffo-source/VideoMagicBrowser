@@ -56,3 +56,21 @@
 .vm-models progress { display: block; width: 100%; height: 5px; margin-top: 7px; accent-color: #35ead9; }
 .vm-models .vm-model-error { display: flex; align-items: center; gap: 5px; color: #ffb3a8; }
 .vm-models footer { display: grid; gap: 3px; border-top: 1px solid rgba(255, 255, 255, .07); padding-top: 11px; color: #8f9ea7; font-size: 12px; line-height: 1.5; }
+.vm-director { display: grid; gap: 11px; font-size: 12px; }
+.vm-director p { margin: 0; color: #a3b1b8; line-height: 1.5; }
+.vm-director fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
+.vm-director legend { margin-bottom: 5px; padding: 0; }
+.vm-director fieldset > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; }
+.vm-director fieldset button { min-height: 32px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 7px; padding: 4px; color: #dbe5e9; background: rgba(255, 255, 255, .05); font-size: 11.5px; cursor: pointer; }
+.vm-director fieldset button.is-active { border-color: #35ead9; background: rgba(53, 234, 217, .16); }
+.vm-director-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vm-director select { border: 1px solid rgba(255, 255, 255, .12); border-radius: 7px; padding: 6px; color: #e8eff2; background: #10171b; font: inherit; }
+.vm-director-check { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.vm-director input[type="checkbox"] { width: auto; margin: 0; accent-color: #35ead9; }
+.vm-director .vm-director-notice { border-radius: 8px; padding: 9px 10px; color: #ffd9a0; background: rgba(255, 176, 66, .1); }
+.vm-director progress { display: block; width: 100%; height: 5px; margin-top: 6px; accent-color: #35ead9; }
+.vm-director ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.vm-director li { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 8px; border-radius: 7px; padding: 5px 8px; background: rgba(255, 255, 255, .035); font-variant-numeric: tabular-nums; }
+.vm-director li.is-off > :not(input) { opacity: .45; }
+.vm-director li button { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; border: 0; padding: 0 4px; color: #7fe6da; background: none; font: inherit; cursor: pointer; }
+.vm-director li span { color: #8f9ea7; }

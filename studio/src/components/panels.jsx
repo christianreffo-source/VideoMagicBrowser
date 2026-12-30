@@ -37,6 +37,7 @@ import {
   Trash,
   Waveform,
   X,
+  FilmSlate, // VideoMagic
 } from "@phosphor-icons/react";
 
 import {
@@ -1331,6 +1332,7 @@ export function ToolPanel(props) {
       <div className="tool-panel smart-hub-panel">
         <div className="smart-hub-grid" role="tablist" aria-label={t("smartTools")}>
           {[
+            ["director", FilmSlate, t("vmDirector"), t("vmDirectorHint")], // VideoMagic
             ["auto-edit", Scissors, t("smartAutoEdit"), t("smartAutoEditHint")],
             ["ai-music", MusicNote, aiCopy.title, aiCopy.hint],
             ["smart-frame", FrameCorners, t("smartFrame"), t("smartFrameHint")],
@@ -1342,7 +1344,7 @@ export function ToolPanel(props) {
               setSmartMode(id);
               if (id === "avatar") openAvatarPanel();
               if (id === "ai-music" && window.matchMedia?.("(max-width: 760px)").matches) openMobileInspector?.();
-              if ((id === "avatar" || id === "remove-pauses" || id === "motion-tracking" || id === "smart-frame") && window.matchMedia?.("(max-width: 1279px)").matches) openMobileInspector?.();
+              if ((id === "director" || id === "avatar" || id === "remove-pauses" || id === "motion-tracking" || id === "smart-frame") && window.matchMedia?.("(max-width: 1279px)").matches) openMobileInspector?.();
             }}>
               <Icon size={24} weight="duotone" /><strong>{title}</strong><span>{hint}</span>
             </button>
