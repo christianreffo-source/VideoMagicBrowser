@@ -5,6 +5,8 @@ import { pinyin } from "pinyin-pro";
 import { voiceModelFileUrls } from "../config/voiceModels.js";
 import { fetchFirstAvailableModel, orderModelUrlsForNetwork } from "./modelSources.js";
 import { preparePiperVoiceStorage } from "./voiceModelStorage.js";
+import { EXTRA_PIPER_VOICES, extraPiperUrl } from "../videomagic/italianVoices.js"; // VideoMagic
+import { directUrl } from "../videomagic/models.js"; // VideoMagic
 
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.simd = true;
@@ -215,6 +217,8 @@ async function predictPinyinVoice(input, onProgress) {
 
 export async function predictPiperVoice(tts, input, onProgress) {
   if (input.voiceId in PINYIN_VOICES) return predictPinyinVoice(input, onProgress);
+  const extra = EXTRA_PIPER_VOICES[input.voiceId]; // VideoMagic: voices the package does not list
+  if (extra && tts?.PATH_MAP) tts.PATH_MAP[input.voiceId] ??= extra.path;
   const modelPath = tts?.PATH_MAP?.[input.voiceId];
   if (!modelPath || !tts?.HF_BASE) throw new Error(`Unsupported Piper voice: ${input.voiceId}`);
 
@@ -228,7 +232,9 @@ export async function predictPiperVoice(tts, input, onProgress) {
   const routes = new Map();
   for (const upstreamUrl of upstreamUrls) {
     const suffix = upstreamUrl.slice(`${tts.HF_BASE}/`.length);
-    routes.set(upstreamUrl, await orderModelUrlsForNetwork(voiceModelFileUrls(`piper/${suffix}`)));
+    routes.set(upstreamUrl, extra
+      ? [directUrl(extraPiperUrl(extra, upstreamUrl.endsWith(".json") ? ".json" : ""))]
+      : await orderModelUrlsForNetwork(voiceModelFileUrls(`piper/${suffix}`)));
   }
 
   const originalFetch = globalThis.fetch;

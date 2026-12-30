@@ -372,6 +372,7 @@ export async function loadVoiceStyle(voiceStylePaths, verbose = false) {
 
     // Read first file to get dimensions
     const firstResponse = await fetch(voiceStylePaths[0]);
+    if (!firstResponse.ok) throw new Error(`MODEL_MIRRORS_UNAVAILABLE: HTTP ${firstResponse.status}`); // VideoMagic
     const firstStyle = await firstResponse.json();
 
     const ttlDims = firstStyle.style_ttl.dims;

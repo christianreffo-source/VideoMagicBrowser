@@ -10,6 +10,8 @@ import {
   Sticker,
 } from "@phosphor-icons/react";
 
+import { ITALIAN_VOICES, voiceAvatar } from "../videomagic/italianVoices.js"; // VideoMagic
+
 export { MODEL_ID, AUTOMATIC_CAPTION_MODEL_ID, AUTOMATIC_CAPTION_MODEL_LABEL } from "./models.js";
 
 export const SAMPLE_IMAGE = "/assets/sample-portrait.png";
@@ -165,9 +167,10 @@ export const VOICES = [
     gender: "Natural male",
     engine: "piper",
     badge: "ONNX",
-    avatarUrl: "/assets/voice-avatars/it_IT-riccardo-x_low.webp",
+    avatarUrl: voiceAvatar("Riccardo", false), // VideoMagic: the original portrait was a woman
     sampleUrl: "/assets/voice-samples/it_IT-riccardo-x_low.mp3",
   },
+  ...ITALIAN_VOICES, // VideoMagic
   {
     id: "pt_BR-faber-medium",
     name: "Faber",

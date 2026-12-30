@@ -2,8 +2,19 @@ import { loadTextToSpeech, loadVoiceStyle, writeWavFile } from "./supertonicWebR
 import { voiceModelFileUrls } from "../config/voiceModels.js";
 import { orderModelUrlsForNetwork } from "./modelSources.js";
 import { prepareVoiceModelStorage } from "./voiceModelStorage.js";
+import { supertonicStyleUrl } from "../videomagic/italianVoices.js"; // VideoMagic
 
 let runtimePromise;
+const styles = new Map();
+
+// VideoMagic: every speaker shares the model; only this small style differs.
+async function speakerStyle(name, fallback) {
+  if (!name) return fallback;
+  if (!styles.has(name)) {
+    styles.set(name, loadVoiceStyle([supertonicStyleUrl(name)], false).catch((error) => { styles.delete(name); throw error; }));
+  }
+  return styles.get(name);
+}
 
 async function loadRuntime(onProgress) {
   if (!runtimePromise) {
@@ -38,13 +49,14 @@ async function loadRuntime(onProgress) {
 }
 
 export async function predictSupertonicVoice(input, onProgress) {
-  const { textToSpeech, style } = await loadRuntime(onProgress);
+  const { textToSpeech, style: defaultStyle } = await loadRuntime(onProgress);
+  const style = await speakerStyle(input.style, defaultStyle);
   onProgress?.({ backend: "wasm", progress: 92 });
   await new Promise((resolve) => {
     if (globalThis.requestAnimationFrame) requestAnimationFrame(() => resolve());
     else setTimeout(resolve, 0);
   });
-  const { wav, duration } = await textToSpeech.call(input.text.trim(), "ja", style, 5, Number(input.speed) || 1.05, 0.3, (step, total) => {
+  const { wav, duration } = await textToSpeech.call(input.text.trim(), input.language || "ja", style, 5, Number(input.speed) || 1.05, 0.3, (step, total) => {
     onProgress?.({ progress: (step / total) * 100 });
   });
   const sampleCount = Math.max(1, Math.floor(textToSpeech.sampleRate * duration[0]));

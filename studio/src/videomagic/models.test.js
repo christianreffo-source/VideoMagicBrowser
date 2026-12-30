@@ -9,7 +9,7 @@ const model = (id) => catalog.find((item) => item.id === id);
 
 test("pinned revisions and cache names match the AI workers", () => {
   const sources = ["miganRepair", "nanodet", "slimsam", "ai-music", "vocal-separation"].map((name) => read(`../workers/${name}.worker.js`)).join()
-    + ["../config/faceSwap.js", "../config/joyVasa.js", "../config/livePortrait.js", "../lib/personOutlineAnalysis.js", "../config/models.js", "../config/audioProcessingModels.js", "../config/sileroVad.js", "../lib/rifeModelSources.js"].map(read).join()
+    + ["../config/faceSwap.js", "../config/voiceModels.js", "./italianVoices.js", "../config/joyVasa.js", "../config/livePortrait.js", "../lib/personOutlineAnalysis.js", "../config/models.js", "../config/audioProcessingModels.js", "../config/sileroVad.js", "../lib/rifeModelSources.js"].map(read).join()
     + read("../../public/model-cache-sw.js");
   for (const { files } of catalog) for (const { id, voiceFile } of files) {
     if (voiceFile) continue;
