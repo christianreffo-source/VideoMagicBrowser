@@ -14,6 +14,10 @@ npm install
 npm run dev
 ```
 
+## License
+
+Timeline Studio code: MIT, © MartinDelophy ([`studio/LICENSE`](studio/LICENSE)). VideoMagic additions: MIT ([`studio/src/videomagic/LICENSE`](studio/src/videomagic/LICENSE)). The published site also contains components under other licenses, including FFmpeg (GPL-2.0-or-later); AI models and media keep their own terms. See the [credits page](https://christianreffo-source.github.io/VideoMagicBrowser/crediti/) and [`studio/MODEL_LICENSES.md`](studio/MODEL_LICENSES.md).
+
 The rest of the repository is the original Next.js + Storyblok site.
 
 ---

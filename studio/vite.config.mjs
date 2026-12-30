@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { agentDiscoveryLinkHeader, agentDiscoveryPlugin } from "./scripts/agent-discovery.mjs";
 import { wanProxyPlugin } from "./scripts/wan-proxy.mjs";
 // VideoMagic: sub-path hosting (GitHub Pages). VIDEOMAGIC_BASE="/VideoMagicBrowser/".
+import { videomagicLicenses } from "./scripts/videomagic-licenses.mjs";
 import { videomagicBasePath } from "./scripts/videomagic-base-path.mjs";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
@@ -58,5 +59,5 @@ export default defineConfig({
     headers: isolationHeaders,
   },
   // wanProxyPlugin: same-origin relay for the Wan (Alibaba Model Studio) generation plugin.
-  plugins: [agentDiscoveryPlugin(), wanProxyPlugin(), react(), videomagicBasePath()],
+  plugins: [agentDiscoveryPlugin(), wanProxyPlugin(), react(), videomagicLicenses(), videomagicBasePath()],
 });
