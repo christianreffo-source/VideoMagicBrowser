@@ -1,10 +1,5 @@
-# Publishes the in-browser video editor (/editor) to GitHub Pages.
-#
-# GitHub Pages serves static files only, so this builds a static export of
-# the editor alone: the Storyblok pages need a server and are left out of
-# this build (they are unaffected everywhere else).
-#
-# Site: https://<owner>.github.io/<repo>/  (the root redirects to /editor/)
+# Publishes the VideoMagic editor (studio/) to GitHub Pages.
+# Site: https://<owner>.github.io/<repo>/
 name: Deploy editor to GitHub Pages
 
 on:
@@ -26,6 +21,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: studio
     steps:
       - uses: actions/checkout@v4
 
@@ -33,44 +31,39 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: studio/package-lock.json
 
       - name: Install dependencies
+        env:
+          # The browser build does not use the native CUDA runtime.
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
         run: npm ci
 
-      - name: Keep only the editor (Storyblok pages need a server)
-        run: |
-          rm -rf "src/app/[[...slugs]]" src/app/StoryblokProvider.tsx
-          cp scripts/github-pages/layout.tsx src/app/layout.tsx
+      - name: Test
+        run: npm test
 
-      - name: Build static export
+      - name: Build
         env:
-          GITHUB_PAGES: 'true'
-          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+          VIDEOMAGIC_BASE: /${{ github.event.repository.name }}/
         run: npm run build
 
-      - name: Redirect the site root to the editor
+      - name: Redirect the previous /editor/ address
         run: |
-          cat > out/index.html <<'HTML'
-          <!doctype html>
-          <meta charset="utf-8">
-          <title>AI Video Editor</title>
-          <meta http-equiv="refresh" content="0; url=editor/">
-          <a href="editor/">Apri l'editor video</a>
-          HTML
-          touch out/.nojekyll
+          mkdir -p dist/editor
+          echo '<!doctype html><meta charset="utf-8"><title>VideoMagic</title><meta http-equiv="refresh" content="0; url=../"><a href="../">Apri VideoMagic</a>' > dist/editor/index.html
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: out
+          path: studio/dist
 
   deploy:
-    # Only main publishes; pull requests just check that the build works.
+    # Only main publishes; pull requests just check that everything builds.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}editor/
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4

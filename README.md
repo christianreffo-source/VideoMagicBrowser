@@ -1,3 +1,23 @@
+# VideoMagic
+
+Multi-track video editor that runs entirely in the browser: **https://christianreffo-source.github.io/VideoMagicBrowser/**
+
+The editor lives in [`studio/`](studio/) and is based on [Timeline Studio](https://github.com/MartinDelophy/ai-video-editor) by MartinDelophy (MIT, see [`studio/UPSTREAM.md`](studio/UPSTREAM.md)). VideoMagic adds, in `studio/src/videomagic/`:
+
+- automatic exposure, highlight/shadow and white-balance correction, on a real tone-curve pipeline
+- one-click Instagram export (Reel 9:16, post 4:5, post 1:1)
+- loudness normalization to -14 LUFS and music ducking under voices
+
+```bash
+cd studio
+npm install
+npm run dev
+```
+
+The rest of the repository is the original Next.js + Storyblok site.
+
+---
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

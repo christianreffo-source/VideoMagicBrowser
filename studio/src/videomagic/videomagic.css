@@ -1,0 +1,16 @@
+.vm-auto-color, .vm-instagram, .vm-master-audio { display: grid; gap: 9px; padding: 11px; border-radius: 8px; background: rgba(4, 10, 14, .34); }
+.vm-auto-color p, .vm-instagram p, .vm-master-audio p { margin: 0; color: #8f9ea7; font-size: 11px; line-height: 1.5; }
+.vm-auto-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.vm-auto-actions button, .vm-instagram-formats button { border: 1px solid rgba(255, 255, 255, .12); border-radius: 7px; padding: 8px 10px; color: #dbe5e9; background: rgba(255, 255, 255, .05); font-size: 12px; cursor: pointer; }
+.vm-auto-actions .vm-primary { display: flex; flex: 1; align-items: center; justify-content: center; gap: 6px; border-color: rgba(53, 234, 217, .45); background: rgba(53, 234, 217, .13); }
+.vm-auto-actions button:hover:not(:disabled), .vm-instagram-formats button:hover { border-color: rgba(53, 234, 217, .6); }
+.vm-auto-actions button:disabled { opacity: .55; cursor: progress; }
+.vm-tone-title { font-size: 12px; }
+.vm-instagram > strong { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.vm-instagram-formats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.vm-instagram-formats button { display: grid; gap: 3px; padding: 8px 5px; text-align: center; }
+.vm-instagram-formats button.is-active { border-color: #35ead9; background: rgba(53, 234, 217, .16); }
+.vm-instagram-formats small { color: #93a3ab; font-size: 10px; }
+.vm-instagram-framing { display: grid; gap: 5px; }
+.vm-instagram-framing label, .vm-master-audio label { display: flex; align-items: center; gap: 7px; font-size: 12px; cursor: pointer; }
+.vm-instagram-framing input, .vm-master-audio input { width: auto; margin: 0; accent-color: #35ead9; }
