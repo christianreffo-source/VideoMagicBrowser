@@ -1,3 +1,4 @@
+import { setBundledRuntime } from "../videomagic/transformersRuntime.js"; // VideoMagic
 import {
   AutoProcessor,
   RawImage,
@@ -8,7 +9,7 @@ import {
 const MODEL_ID = "Xenova/slimsam-77-uniform";
 const MODEL_REVISION = "5850ab45f587c112167512ffef949107115e26a0";
 
-env.useBrowserCache = true;
+env.useBrowserCache = false; // VideoMagic: the service worker already keeps one copy
 env.backends.onnx.wasm.proxy = false;
 
 let modelPromise = null;
@@ -27,12 +28,12 @@ function loadRuntime(requestId) {
       Number(event.progress) || 0,
     );
   };
-  modelPromise ??= SamModel.from_pretrained(MODEL_ID, {
+  modelPromise ??= setBundledRuntime(env).then(() => SamModel.from_pretrained(MODEL_ID, {
     revision: MODEL_REVISION,
     device: self.navigator?.gpu ? "webgpu" : "wasm",
     dtype: self.navigator?.gpu ? "fp16" : "q8",
     progress_callback,
-  }).catch((error) => {
+  })).catch((error) => {
     modelPromise = null;
     throw error;
   });

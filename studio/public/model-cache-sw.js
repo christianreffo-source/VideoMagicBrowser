@@ -12,6 +12,7 @@ const CACHEABLE_EXTENSIONS = [
   ".bin",
   ".css",
   ".js",
+  ".mjs", // VideoMagic
   ".json",
   ".model",
   ".mp4",
@@ -206,6 +207,9 @@ function shouldCacheRequest(request) {
   }
 
   const url = new URL(request.url);
+  // VideoMagic: the model manager streams these straight into the cache, so a
+  // long download is not tied to this worker's lifetime.
+  if (url.searchParams.get("vm-direct") === "1") return false;
   return isHuggingFaceModelRequest(url) || isModelScopeModelRequest(url) || isRuntimeAssetRequest(url);
 }
 
@@ -348,7 +352,15 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  const activeCacheNames = new Set([APP_CACHE_NAME, MODEL_CACHE_NAME]);
+  // VideoMagic: these belong to other modules (AI music, image repair, fonts).
+  // Upstream deleted them on every update, forcing the user to download again.
+  const activeCacheNames = new Set([
+    APP_CACHE_NAME,
+    MODEL_CACHE_NAME,
+    "timeline-studio-model-cache-v4",
+    "timeline-studio-migan-generator-256-webgpu-v1",
+    "timeline-studio-caption-fonts-v1",
+  ]);
   event.waitUntil(
     caches
       .keys()

@@ -31,6 +31,7 @@ import {
   CaretDown,
   CircleNotch,
   Database,
+  DownloadSimple,
   DiscordLogo,
   FileArrowUp,
   FilePlus,
@@ -57,6 +58,7 @@ import { hostText } from "../i18nHost.js";
 import { APP_LANGUAGES, saveLanguagePreference } from "../i18n.js";
 import { getPrimaryShortcutModifier, releasePointerActivatedFocus } from "../lib/editorShortcuts.js";
 import { formatStorageBytes, inspectModelCache } from "../lib/modelCacheInspection.js";
+import { ModelManager } from "../videomagic/ModelManager.jsx"; // VideoMagic
 import { ExportSettingsPanel } from "./ExportSettingsPanel.jsx";
 import { IconButton, Popover } from "./ui.jsx";
 
@@ -131,6 +133,7 @@ export function Topbar({
   const shortcutGuideRef = useRef(null);
   const ht = (key) => hostText(activeLanguage, key);
   const [namingProject, setNamingProject] = useState(false);
+  const [showModels, setShowModels] = useState(false); // VideoMagic
   const exportAnchorRef = useRef(null);
   const ratioAnchorRef = useRef(null);
   const settingsAnchorRef = useRef(null);
@@ -237,6 +240,7 @@ export function Topbar({
         detail: proxyPending ? `${t("proxyPreparing")} ${Math.round((proxyRecord.progress || 0) * 100)}%` : proxySource && proxyRecord?.state === "ready" ? t("proxyReady") : "" },
       ...(proxyPending ? [item("proxyCancel", () => cancelVideoProxy(proxySource))] : []), null,
       item("proxyCacheManage", () => setShowProxyCache(true)),
+      { ...item("vmModels", () => setShowModels(true)), icon: DownloadSimple }, // VideoMagic
       item("desktopFullscreen", () => window.dispatchEvent(new CustomEvent("editor-preview-command", { detail: "fullscreen" })), !hasVisuals),
       ...(desktopActions.resetLayout ? [item("resetWorkspaceLayout", desktopActions.resetLayout)] : []),
       { key: "proxyExportHint", kind: "note" },
@@ -567,6 +571,7 @@ export function Topbar({
                   </dl>
                 </section>
                 <div ref={modelCacheControlRef} className="model-cache-control">
+                  <button type="button" onClick={() => { setShowSettings(false); setShowModels(true); }}><span>{t("vmModels")}</span><DownloadSimple size={15} /></button>
                   {modelCacheInspection.state !== "idle" ? (
                     <div className={`model-cache-result is-${modelCacheInspection.state}`} role="status" aria-live="polite">
                       <strong>{modelCacheInspection.state === "checking"
@@ -587,6 +592,7 @@ export function Topbar({
           ) : null}
         </div>
       </div>
+      {showModels ? <ModelManager t={t} language={activeLanguage} onClose={() => setShowModels(false)} /> : null}
     </header>
   );
 }

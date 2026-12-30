@@ -1,3 +1,4 @@
+import { setBundledRuntime } from "../videomagic/transformersRuntime.js"; // VideoMagic
 import { loadVoiceModelFromMirrors, voiceModelFileUrls } from "../config/voiceModels.js";
 import { orderModelUrlsForNetwork } from "./modelSources.js";
 import { prepareVoiceModelStorage } from "./voiceModelStorage.js";
@@ -50,6 +51,7 @@ async function loadRuntime(onProgress) {
       // The service worker is the single persistent cache owner for model
       // files, so Transformers.js must not keep a second full model copy.
       transformersEnv.useBrowserCache = false;
+      await setBundledRuntime(transformersEnv);
       const modelProgress = (event) => {
         // Transformers reports each config/tokenizer/model file separately.
         // Treating a tiny JSON file's 100% as the whole download is what made

@@ -1,3 +1,4 @@
+import { setBundledRuntime } from "../videomagic/transformersRuntime.js"; // VideoMagic
 import {
   MODNET_MODEL_ID,
   MODNET_MODEL_LABEL,
@@ -68,8 +69,9 @@ function createModelLoadProgressCallback(requestId, { start, end, label }) {
 }
 
 function getTransformers() {
-  transformersPromise ??= import("@huggingface/transformers").then((transformers) => {
-    transformers.env.useBrowserCache = true;
+  transformersPromise ??= import("@huggingface/transformers").then(async (transformers) => {
+    transformers.env.useBrowserCache = false; // VideoMagic: the service worker already keeps one copy
+    await setBundledRuntime(transformers.env);
     if (transformers.env?.backends?.onnx?.wasm) {
       transformers.env.backends.onnx.wasm.numThreads = 1;
     }
@@ -86,11 +88,6 @@ async function getDetector(requestId, localModelRoot) {
         const root = new URL(localModelRoot, self.location.origin);
         if (root.origin !== self.location.origin || root.pathname !== "/local-components/yolos/") throw new Error("Invalid local detector source.");
         env.allowRemoteModels = false; env.allowLocalModels = true; env.useBrowserCache = false; env.localModelPath = root.href;
-        const [{ default: mjs }, { default: wasm }] = await Promise.all([
-          import("../../node_modules/@huggingface/transformers/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.mjs?url"),
-          import("../../node_modules/@huggingface/transformers/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm?url"),
-        ]);
-        env.backends.onnx.wasm.wasmPaths = { mjs, wasm };
       }
       const createPipeline = (device, dtype) => pipeline("object-detection", YOLOS_TINY_MODEL_ID, {
           device,
