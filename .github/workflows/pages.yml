@@ -38,7 +38,9 @@ jobs:
         run: npm ci
 
       - name: Keep only the editor (Storyblok pages need a server)
-        run: rm -rf "src/app/[[...slugs]]"
+        run: |
+          rm -rf "src/app/[[...slugs]]" src/app/StoryblokProvider.tsx
+          cp scripts/github-pages/layout.tsx src/app/layout.tsx
 
       - name: Build static export
         env:
