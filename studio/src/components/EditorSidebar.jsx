@@ -1,6 +1,7 @@
 import { editorAnalytics } from "../lib/editorAnalytics.js";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { CaretDown, CaretUp } from "@phosphor-icons/react";
+import { GraphicsPanel } from "../videomagic/GraphicsPanel.jsx"; // VideoMagic
 import { COMPACT_WORKSPACE_QUERY, TOOL_RAIL } from "../config/editor.js";
 import { SPECIAL_EFFECTS_LABELS } from "../i18nEffectClips.js";
 import { TimelineEffectCatalog } from "./TimelineEffects.jsx";
@@ -162,6 +163,8 @@ export function EditorSidebar({ model: d }) {
               if (window.matchMedia?.(COMPACT_WORKSPACE_QUERY).matches) d.setMobilePanel?.("inspector");
             }}
           />
+        ) : d.activeTool === "graphics" ? ( // VideoMagic
+          <GraphicsPanel t={d.t} {...d.graphics} />
         ) : d.activeTool === "specialEffects" ? (
           <TimelineEffectCatalog
             selectedEffect={d.effectClips.find((clip) => clip.id === d.selectedEffectClipId)?.effect}

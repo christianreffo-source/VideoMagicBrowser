@@ -1654,6 +1654,7 @@ export function VoicePanel({
   smartMode = "auto-edit",
   aiMusic,
   director,
+  editGraphic,
   autoEdit,
   silenceRemoval,
   tracking,
@@ -1966,6 +1967,7 @@ export function VoicePanel({
           <StickerContextPanel t={t} segment={selectedStickerSegment} updateStickerSegment={updateStickerSegment} deleteStickerSegment={deleteStickerSegment} />
         </> : null}
         {isOverlayContext ? <div className="visual-overlay-inspector">
+          {selectedVisualOverlay.vmGraphic && !mobileInspectorSection ? <button type="button" className="panel-primary" onClick={editGraphic}>{t("vmGraphicEdit")}</button> : null}{/* VideoMagic */}
           {!mobileInspectorSection ? <div className={`sticker-properties-preview ${isVectorOverlay ? "is-vector" : ""}`}>{selectedVisualOverlay.type === "video" ? <video src={selectedVisualOverlay.src} muted playsInline /> : <img src={selectedVisualOverlay.src} alt="" style={isVectorOverlay ? { filter: vectorOverlayAppearance.filter, opacity: vectorOverlayAppearance.opacity, mixBlendMode: vectorOverlayAppearance.cssBlendMode } : undefined} />}</div> : null}
           <VisualEffectsPanel
             contextMode

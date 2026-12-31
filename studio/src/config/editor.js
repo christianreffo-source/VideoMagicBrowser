@@ -8,6 +8,7 @@ import {
   PlugsConnected,
   Scan,
   Sticker,
+  TextT, // VideoMagic
 } from "@phosphor-icons/react";
 
 import { ITALIAN_VOICES, voiceAvatar } from "../videomagic/italianVoices.js"; // VideoMagic
@@ -242,6 +243,7 @@ export const VOICES = [
 export const TOOL_RAIL = [
   { id: "media", label: "媒体", icon: ImageSquare },
   { id: "caption", label: "字幕", icon: ClosedCaptioning },
+  { id: "graphics", label: "Titles", icon: TextT }, // VideoMagic
   { id: "smart", label: "智能", icon: Scan },
   { id: "audio", label: "音频", icon: MusicNote },
   { id: "effects", label: "画面处理", icon: MagicWand },
