@@ -26,7 +26,7 @@
   :root .mobile-sheet-nav .mobile-sheet-nav-actions { flex: none; }
   :root .mobile-sheet-nav .mobile-sheet-close { flex: none; width: 40px; height: 40px; }
   :root .app-shell .track-labels .track-name-button { min-width: 0; overflow: hidden; }
-  :root .app-shell .track-labels .track-name-button span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root .app-shell .track-labels .track-name-button span { display: block; width: 100%; max-width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (max-width: 760px) {
   :root .app-shell .timeline { --mobile-track-label-width: 122px; }
@@ -37,7 +37,7 @@
   :root .mobile-asset-actions > div { min-width: 0; grid-column: 1 / -1; }
   :root .mobile-asset-actions button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 5px 10px; line-height: 1.25; white-space: normal; }
   :root .app-shell .topbar .export-button-label { display: none; }
-  :root .app-shell .tool-rail .rail-tool span { max-width: 100%; font-size: 10px; letter-spacing: -.03em; text-overflow: clip; }
+  :root .app-shell .tool-rail .rail-tool span { max-width: 100%; font-size: 10px; letter-spacing: -.03em; line-height: 1.1; text-overflow: clip; white-space: normal; }
 }
 /* Phone on its side: give the timeline room for two tracks. */
 @media (min-width: 761px) and (max-width: 1279px) and (max-height: 540px) {

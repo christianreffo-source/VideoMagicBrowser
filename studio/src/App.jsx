@@ -70,6 +70,7 @@ import { useAutoCaptions } from "./hooks/useAutoCaptions.js";
 import { useAutoEdit } from "./hooks/useAutoEdit.js";
 import { useSilenceRemoval } from "./hooks/useSilenceRemoval.js";
 import { KeepAwake } from "./videomagic/KeepAwake.jsx"; // VideoMagic
+import { useGraphics } from "./videomagic/useGraphics.js"; // VideoMagic
 import { useDirector } from "./videomagic/useDirector.js"; // VideoMagic
 import { useWebMcpEditor } from "./hooks/useWebMcpEditor.js";
 import { sampleEditorMedia } from "./lib/webMcpMediaSample.js";
@@ -1554,6 +1555,15 @@ export function App({ hostSession = null }) {
     }));
   };
 
+  const selectGraphic = (id) => { // VideoMagic
+    setSelectedVisualOverlayId(id); setSelectedVisualSegmentId(""); setSelectedTrack("overlay");
+  };
+  const mainVideoDuration = visualSegments.reduce((sum, clip) => sum + clip.duration, 0);
+  const graphicsTool = useGraphics({
+    overlays: visualOverlaySegments, setOverlays: setVisualOverlaySegments, select: selectGraphic, currentTime,
+    frameAspect: ratio.width / ratio.height, videoDuration: mainVideoDuration, locked: Boolean(trackLocks.overlay), notify,
+    keepUrl: (src) => imageUrlRefs.current.add(src), seekTo: (time) => seekTo(time, { pause: true }), t,
+  });
   // An analysis may finish after a track was locked or its source replaced.
   // Check the original target against the latest timeline, not the new selection.
   const depthTargets = useRef(null);
@@ -2291,6 +2301,11 @@ export function App({ hostSession = null }) {
             if (isCompactViewport) changeMobilePanel("inspector");
           },
           visualLocalTime, updateSelectedVisualEffects, updateSelectedSubjectEffect, updateSelectedClickRipple, removeSelectedSubjectEffect, miganRepair, hdRestoration, smartDenoise,
+          graphics: { // VideoMagic
+            tool: graphicsTool, selected: selectedTrack === "overlay" ? selectedVisualOverlay : null, currentTime, videoDuration: mainVideoDuration,
+            frameAspect: ratio.width / ratio.height, changeEffects: updateSelectedVisualOverlayEffects, changeTransform: updateSelectedVisualOverlay,
+            seekTo: (time) => seekTo(time, { pause: true }), remove: () => handleDeleteTrack(),
+          },
           mobilePanel, setMobilePanel: changeMobilePanel, applyAssetToTrack, handleGeneratedVector, generationPlugins, trackVisibility, isPlaying, pauseForTimelineEdit,
           showPluginInspector: () => {
             showToolInspector();
@@ -2574,6 +2589,7 @@ export function App({ hostSession = null }) {
           autoEdit={autoEdit}
           silenceRemoval={silenceRemoval}
           director={director}
+          editGraphic={() => { setActiveTool("graphics"); if (isCompactViewport) changeMobilePanel("tools"); }}
           tracking={{
             segment: selectedEffectSegment,
             locked: Boolean(trackLocks[trackingOverlay ? "overlay" : "image"]),

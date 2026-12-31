@@ -77,3 +77,46 @@
 .vm-fullscreen { display: none; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 10px; padding: 0; color: #dbe5e9; background: rgba(255, 255, 255, .06); cursor: pointer; }
 .vm-fullscreen:focus-visible { outline: 2px solid #35ead9; outline-offset: 2px; }
 @media (max-width: 1279px), (pointer: coarse) { .vm-fullscreen { display: inline-flex; } }
+.vm-graphics { display: grid; align-content: start; gap: 12px; font-size: 12px; }
+.vm-graphics p { margin: 0; color: #a3b1b8; line-height: 1.5; }
+.vm-graphics h4 { margin: 6px 0 0; border-top: 1px solid rgba(255, 255, 255, .08); padding-top: 12px; font-size: 12.5px; }
+.vm-graphics button:not(.panel-secondary) { border: 1px solid rgba(255, 255, 255, .12); border-radius: 7px; color: #dbe5e9; background: rgba(255, 255, 255, .05); font: inherit; cursor: pointer; }
+.vm-graphics button:hover:not(:disabled) { border-color: rgba(53, 234, 217, .6); }
+.vm-graphics button.is-active { border-color: #35ead9; background: rgba(53, 234, 217, .16); }
+.vm-graphics button:disabled { opacity: .45; cursor: default; }
+.vm-graphics button:focus-visible { outline: 2px solid #35ead9; outline-offset: 2px; }
+.vm-g-add { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.vm-g-add button { display: grid; justify-items: center; gap: 5px; padding: 11px 4px; }
+.vm-g-list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.vm-g-list button { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 1px 9px; width: 100%; padding: 6px 9px; text-align: left; }
+.vm-g-list img { grid-row: 1 / 3; width: 44px; height: 32px; object-fit: contain; border-radius: 4px; background: #39434a; }
+.vm-g-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vm-g-list small { display: flex; align-items: center; gap: 4px; color: #8f9ea7; font-variant-numeric: tabular-nums; }
+.vm-g-editor { display: grid; gap: 11px; }
+.vm-graphics :is(textarea, select, input[type="number"]) { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid rgba(255, 255, 255, .12); border-radius: 7px; padding: 7px 8px; color: #e8eff2; background: #10171b; font: inherit; }
+.vm-graphics textarea { resize: vertical; font-size: 14px; }
+.vm-g-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.vm-g-row button { flex: 1 1 auto; min-height: 32px; padding: 5px 8px; }
+.vm-g-field, .vm-g-seconds { display: grid; gap: 4px; min-width: 0; }
+.vm-g-slider { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; }
+.vm-g-slider input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: #35ead9; }
+.vm-g-slider b { font-weight: 400; color: #8f9ea7; font-variant-numeric: tabular-nums; }
+.vm-g-color { display: flex; align-items: center; justify-content: space-between; }
+.vm-g-color input { width: 46px; height: 28px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 7px; padding: 2px; background: none; cursor: pointer; }
+.vm-g-check { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.vm-g-check input { width: 16px; height: 16px; margin: 0; accent-color: #35ead9; }
+.vm-g-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); align-items: end; gap: 8px; }
+.vm-g-pair button { min-height: 32px; padding: 5px; }
+.vm-g-place { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 14px; }
+.vm-g-place [role="group"] { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.vm-graphics .vm-g-place [role="group"] button { height: 25px; padding: 0; }
+.vm-g-place > div:last-child { display: grid; gap: 9px; }
+.vm-g-points { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.vm-g-points li { display: grid; grid-template-columns: 1fr auto; gap: 5px; }
+.vm-g-points button { min-height: 30px; padding: 4px 9px; text-align: left; }
+.vm-graphics .vm-mask-shapes button.is-active svg { fill: #35ead9; }
+@media (pointer: coarse) {
+  .vm-graphics button:not(.panel-secondary) { min-height: 40px; }
+  .vm-graphics .vm-g-place [role="group"] button { height: 34px; min-height: 34px; }
+  .vm-g-place { grid-template-columns: 116px minmax(0, 1fr); }
+}

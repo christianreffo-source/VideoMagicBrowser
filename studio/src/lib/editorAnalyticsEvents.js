@@ -4,7 +4,7 @@ const providers = new Set([
   "atlascloud", "comfyui", "haryai", "imagineart", "litellm", "loopling",
   "magichour", "martllm", "puter", "studiorouter", "wan", "webui",
 ]);
-const tools = new Set(["media", "caption", "smart", "audio", "effects", "specialEffects", "templates", "plugins", "stickers"]);
+const tools = new Set(["media", "graphics", "caption", "smart", "audio", "effects", "specialEffects", "templates", "plugins", "stickers"]);
 const smartTools = new Set(["director", "auto-edit", "ai-music", "smart-frame", "avatar", "remove-pauses", "motion-tracking"]);
 const features = new Set([
   ...smartTools, "auto-captions", "voiceover", "vocal-separation",
